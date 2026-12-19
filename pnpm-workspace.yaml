@@ -1,0 +1,9 @@
+packages:
+  - apps/*
+
+# Paket ini sudah membawa binary siap pakai, jadi skrip instalasinya tidak perlu dijalankan.
+allowBuilds:
+  esbuild: false
+  sharp: false
+  "@parcel/watcher": false
+  "@swc/core": false

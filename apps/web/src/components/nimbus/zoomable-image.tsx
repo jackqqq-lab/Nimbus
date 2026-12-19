@@ -1,0 +1,113 @@
+"use client";
+
+import { type PointerEvent, useEffect, useRef, useState } from "react";
+
+const MAX_SCALE = 5;
+const SWIPE_DISTANCE = 60;
+
+type View = { scale: number; x: number; y: number };
+type Point = { x: number; y: number };
+
+const RESET: View = { scale: 1, x: 0, y: 0 };
+
+type Props = { src: string; placeholder: string; alt: string; onPrevious: () => void; onNext: () => void };
+
+/** Foto layar penuh: scroll, cubit, atau ketuk dua kali untuk zoom, geser untuk pindah foto. */
+export function ZoomableImage({ src, placeholder, alt, onPrevious, onNext }: Props) {
+  const area = useRef<HTMLDivElement>(null);
+  const pointers = useRef(new Map<number, Point>());
+  const swipeStart = useRef<Point | null>(null);
+  const [view, setView] = useState(RESET);
+  const [touching, setTouching] = useState(false);
+
+  function clamp(next: View): View {
+    const scale = Math.min(MAX_SCALE, Math.max(1, next.scale));
+    if (scale === 1) return RESET;
+    const maxX = ((area.current?.clientWidth ?? 0) * (scale - 1)) / 2;
+    const maxY = ((area.current?.clientHeight ?? 0) * (scale - 1)) / 2;
+    return { scale, x: Math.min(maxX, Math.max(-maxX, next.x)), y: Math.min(maxY, Math.max(-maxY, next.y)) };
+  }
+
+  /** Zoom dengan titik di bawah kursor tetap di tempatnya. */
+  function zoomAt(point: Point, factor: number) {
+    const box = area.current?.getBoundingClientRect();
+    if (!box) return;
+    const px = point.x - box.left - box.width / 2;
+    const py = point.y - box.top - box.height / 2;
+    setView((current) => {
+      const scale = Math.min(MAX_SCALE, Math.max(1, current.scale * factor));
+      const ratio = scale / current.scale;
+      return clamp({ scale, x: px - (px - current.x) * ratio, y: py - (py - current.y) * ratio });
+    });
+  }
+
+  // React memasang listener wheel sebagai pasif, jadi preventDefault perlu listener sendiri.
+  const onWheel = useRef<(event: WheelEvent) => void>(undefined);
+  onWheel.current = (event) => {
+    event.preventDefault();
+    zoomAt({ x: event.clientX, y: event.clientY }, Math.exp(-event.deltaY / 300));
+  };
+  useEffect(() => {
+    const element = area.current;
+    const listener = (event: WheelEvent) => onWheel.current?.(event);
+    element?.addEventListener("wheel", listener, { passive: false });
+    return () => element?.removeEventListener("wheel", listener);
+  }, []);
+
+  function onPointerDown(event: PointerEvent<HTMLDivElement>) {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    swipeStart.current = pointers.current.size === 1 && view.scale === 1 ? { x: event.clientX, y: event.clientY } : null;
+    setTouching(true);
+  }
+
+  function onPointerMove(event: PointerEvent<HTMLDivElement>) {
+    const before = pointers.current.get(event.pointerId);
+    if (!before) return;
+    const now = { x: event.clientX, y: event.clientY };
+    const other = [...pointers.current].find(([id]) => id !== event.pointerId)?.[1];
+    pointers.current.set(event.pointerId, now);
+
+    if (other) {
+      const distance = (point: Point) => Math.hypot(point.x - other.x, point.y - other.y);
+      zoomAt({ x: (now.x + other.x) / 2, y: (now.y + other.y) / 2 }, distance(now) / Math.max(1, distance(before)));
+    } else {
+      setView((v) => (v.scale > 1 ? clamp({ ...v, x: v.x + now.x - before.x, y: v.y + now.y - before.y }) : v));
+    }
+  }
+
+  function onPointerEnd(event: PointerEvent<HTMLDivElement>) {
+    pointers.current.delete(event.pointerId);
+    setTouching(pointers.current.size > 0);
+
+    const start = swipeStart.current;
+    swipeStart.current = null;
+    if (!start || event.type === "pointercancel") return;
+    const dx = event.clientX - start.x;
+    if (Math.abs(dx) < SWIPE_DISTANCE || Math.abs(dx) < Math.abs(event.clientY - start.y)) return;
+    if (dx > 0) onPrevious();
+    else onNext();
+  }
+
+  return (
+    <div
+      ref={area}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerEnd}
+      onPointerCancel={onPointerEnd}
+      onDoubleClick={(event) =>
+        view.scale > 1 ? setView(RESET) : zoomAt({ x: event.clientX, y: event.clientY }, 2.5)
+      }
+      className={`absolute inset-0 touch-none select-none ${view.scale > 1 ? "cursor-grab active:cursor-grabbing" : ""}`}
+    >
+      <div
+        className={`size-full ${touching ? "" : "transition-transform"}`}
+        style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
+      >
+        <img src={placeholder} alt="" draggable={false} className="absolute inset-0 m-auto max-h-full max-w-full opacity-40 blur-xl" />
+        <img src={src} alt={alt} draggable={false} className="absolute inset-0 size-full object-contain" />
+      </div>
+    </div>
+  );
+}

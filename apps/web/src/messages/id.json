@@ -1,0 +1,53 @@
+{
+  "common": { "retry": "Coba ulang", "close": "Tutup", "loadError": "Data gagal dimuat. Pastikan server Nimbus menyala." },
+  "auth": {
+    "loginTitle": "Masuk ke Nimbus",
+    "setupTitle": "Buat akun Nimbus",
+    "setupHint": "Nimbus hanya punya satu akun, yaitu milikmu.",
+    "email": "Email",
+    "password": "Password",
+    "passwordHint": "Minimal 10 karakter.",
+    "login": "Masuk",
+    "setup": "Buat akun",
+    "logout": "Keluar",
+    "wrong": "Email atau password salah.",
+    "locked": "Terlalu banyak percobaan. Tunggu satu menit, lalu coba lagi.",
+    "failed": "Belum berhasil. Periksa isiannya, lalu coba lagi."
+  },
+  "nav": { "main": "Navigasi utama", "photos": "Photos", "library": "Library" },
+  "photos": {
+    "count": "{count, plural, other {# item}}",
+    "upload": "Upload",
+    "empty": "Belum ada foto. Upload dari laptop atau tarik file ke halaman ini.",
+    "processing": "{count, plural, other {Memproses # file}}",
+    "failed": "{count, plural, other {# file gagal diproses}}",
+    "jump": "Loncat ke bulan",
+    "photoAlt": "Foto, {date}",
+    "videoAlt": "Video, {date}"
+  },
+  "upload": {
+    "drop": "Lepaskan untuk upload",
+    "dropHint": "Foto, video, atau satu folder penuh",
+    "progress": "Mengupload {done} dari {total}",
+    "done": "Upload selesai",
+    "new": "{count, plural, other {# file baru}}",
+    "duplicate": "{count, plural, other {# sudah ada}}",
+    "skipped": "{count, plural, other {# dilewati karena bukan foto atau video}}",
+    "failed": "{count, plural, other {# file gagal diupload}}"
+  },
+  "viewer": {
+    "title": "Penampil foto",
+    "previous": "Foto sebelumnya",
+    "next": "Foto berikutnya",
+    "info": "Info",
+    "download": "Unduh file asli",
+    "file": "File",
+    "dimensions": "Dimensi",
+    "size": "Ukuran",
+    "duration": "Durasi",
+    "camera": "Kamera",
+    "lens": "Lensa",
+    "settings": "Pengaturan",
+    "location": "Lokasi"
+  }
+}

@@ -1,0 +1,141 @@
+import { execFile } from "node:child_process";
+import { mkdir } from "node:fs/promises";
+import { dirname } from "node:path";
+import { promisify } from "node:util";
+import type { AssetKind } from "@nimbus/shared";
+import { parseExifLocalTime } from "../assets/local-time.js";
+
+const run = promisify(execFile);
+const OPTIONS = { maxBuffer: 64 * 1024 * 1024, windowsHide: true };
+
+const asText = (value: unknown) => (value === undefined || value === "" ? null : String(value));
+const asNumber = (value: unknown) => {
+  const number = Number(value);
+  return value === undefined || value === "" || !Number.isFinite(number) ? null : number;
+};
+
+export async function readMetadata(path: string) {
+  const { stdout } = await run(
+    "exiftool",
+    [
+      "-json", "-n",
+      "-charset", "filename=utf8",
+      "-api", "QuickTimeUTC=1",
+      "-MIMEType", "-ImageWidth", "-ImageHeight", "-Duration", "-ContentIdentifier",
+      "-DateTimeOriginal", "-CreationDate", "-CreateDate",
+      "-Make", "-Model", "-LensModel", "-ISO", "-FNumber", "-ExposureTime", "-FocalLength",
+      "-GPSLatitude", "-GPSLongitude", "-ProfileDescription",
+      path,
+    ],
+    OPTIONS,
+  );
+  const tags: Record<string, unknown> = JSON.parse(stdout)[0];
+
+  const mime = String(tags.MIMEType ?? "");
+  const kind: AssetKind | null = mime.startsWith("image/") ? "photo" : mime.startsWith("video/") ? "video" : null;
+  if (!kind) throw new Error(`Bukan foto atau video: ${mime}`);
+
+  // Video iPhone menyimpan waktu setempat di CreationDate.
+  const dates =
+    kind === "video"
+      ? [tags.CreationDate, tags.DateTimeOriginal, tags.CreateDate]
+      : [tags.DateTimeOriginal, tags.CreateDate];
+  const iso = asNumber(tags.ISO);
+
+  return {
+    kind,
+    takenLocal: dates.map(parseExifLocalTime).find((date) => date !== null) ?? null,
+    width: asNumber(tags.ImageWidth),
+    height: asNumber(tags.ImageHeight),
+    duration: kind === "video" ? asNumber(tags.Duration) : null,
+    contentIdentifier: asText(tags.ContentIdentifier),
+    displayP3: tags.ProfileDescription === "Display P3",
+    exif: {
+      make: asText(tags.Make),
+      model: asText(tags.Model),
+      lens: asText(tags.LensModel),
+      iso: iso === null ? null : Math.round(iso),
+      aperture: asNumber(tags.FNumber),
+      exposure: asNumber(tags.ExposureTime),
+      focalLength: asNumber(tags.FocalLength),
+      latitude: asNumber(tags.GPSLatitude),
+      longitude: asNumber(tags.GPSLongitude),
+    },
+  };
+}
+
+type Probe = {
+  streams?: { codec_type?: string; width?: number; height?: number; color_transfer?: string }[];
+  stream_groups?: unknown[];
+};
+
+async function probe(path: string): Promise<Probe> {
+  const { stdout } = await run(
+    "ffprobe",
+    ["-v", "error", "-show_streams", "-show_stream_groups", "-of", "json", path],
+    OPTIONS,
+  );
+  return JSON.parse(stdout);
+}
+
+async function ffmpeg(args: string[]): Promise<void> {
+  await run("ffmpeg", ["-v", "error", "-nostdin", "-y", ...args], OPTIONS);
+}
+
+const fit = (size: number) =>
+  `scale=w='min(${size},iw)':h='min(${size},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2`;
+
+/** Video HDR iPhone diubah ke SDR supaya warnanya tidak pucat di browser. */
+function toneMap(info: Probe): string {
+  const transfer = info.streams?.find((stream) => stream.codec_type === "video")?.color_transfer;
+  if (transfer !== "arib-std-b67" && transfer !== "smpte2084") return "";
+  return "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable,zscale=t=bt709:m=bt709:r=tv,format=yuv420p,";
+}
+
+// Foto iPhone memakai warna Display P3. WebP di sini tanpa profil warna, jadi dianggap sRGB.
+const P3_TO_SRGB =
+  "format=gbrp,zscale=min=gbr:pin=smpte432:tin=iec61966-2-1:m=gbr:p=bt709:t=iec61966-2-1,";
+
+/** Membuat thumbnail kecil untuk grid dan preview besar untuk viewer. */
+export async function makeImages(
+  input: string,
+  { kind, displayP3 }: { kind: AssetKind; displayP3: boolean },
+  thumbnail: string,
+  preview: string,
+) {
+  await mkdir(dirname(thumbnail), { recursive: true });
+  const info = await probe(input);
+
+  // HEIC iPhone tersusun dari banyak petak. [0:g:0] mengambil gambar utuhnya.
+  const source = kind === "photo" && info.stream_groups?.length ? "[0:g:0]" : "[0:v:0]";
+  const filter =
+    `${source}${toneMap(info)}${displayP3 ? P3_TO_SRGB : ""}split[a][b];` +
+    `[a]${fit(2048)}[preview];` +
+    `[b]scale=w=400:h=400:force_original_aspect_ratio=increase,crop=400:400[thumb]`;
+  const webp = ["-frames:v", "1", "-c:v", "libwebp"];
+
+  await ffmpeg([
+    "-i", input,
+    "-filter_complex", filter,
+    "-map", "[preview]", ...webp, "-quality", "85", preview,
+    "-map", "[thumb]", ...webp, "-quality", "78", thumbnail,
+  ]);
+
+  const result = (await probe(preview)).streams?.[0];
+  return { width: result?.width ?? 0, height: result?.height ?? 0 };
+}
+
+export async function makeVideo(input: string, output: string): Promise<void> {
+  await mkdir(dirname(output), { recursive: true });
+  const info = await probe(input);
+  await ffmpeg([
+    "-i", input,
+    "-map", "0:v:0",
+    "-map", "0:a:0?",
+    "-vf", `${toneMap(info)}${fit(1920)},format=yuv420p`,
+    "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+    "-c:a", "aac", "-b:a", "128k",
+    "-movflags", "+faststart",
+    output,
+  ]);
+}

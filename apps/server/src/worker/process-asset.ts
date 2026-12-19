@@ -1,0 +1,49 @@
+import { join } from "node:path";
+import { eq } from "drizzle-orm";
+import { encodedVideoPath, moveWithoutOverwrite, previewPath, thumbnailPath } from "../assets/files.js";
+import { config } from "../config.js";
+import { db } from "../db/client.js";
+import { assetExif, assets } from "../db/schema.js";
+import { makeImages, makeVideo, readMetadata } from "./tools.js";
+
+export async function processAsset(assetId: string): Promise<void> {
+  const [asset] = await db.select().from(assets).where(eq(assets.id, assetId));
+  if (!asset || asset.status === "ready") return;
+
+  try {
+    const { kind, exif, width, height, displayP3, ...meta } = await readMetadata(asset.path);
+    const takenLocal = meta.takenLocal ?? asset.takenLocal;
+
+    const preview = await makeImages(asset.path, { kind, displayP3 }, thumbnailPath(assetId), previewPath(assetId));
+    if (kind === "video") await makeVideo(asset.path, encodedVideoPath(assetId));
+
+    // Ukuran di metadata belum memperhitungkan rotasi, sedangkan preview sudah.
+    const rotated = width !== null && height !== null && width > height !== preview.width > preview.height;
+
+    await db
+      .insert(assetExif)
+      .values({ assetId, ...exif })
+      .onConflictDoUpdate({ target: assetExif.assetId, set: exif });
+
+    const [year, month] = takenLocal.split("-") as [string, string];
+    const path = await moveWithoutOverwrite(asset.path, join(config.libraryDir, year, month), asset.originalName);
+
+    await db
+      .update(assets)
+      .set({
+        kind,
+        path,
+        takenLocal,
+        width: rotated ? height : width,
+        height: rotated ? width : height,
+        duration: meta.duration,
+        contentIdentifier: meta.contentIdentifier,
+        status: "ready",
+      })
+      .where(eq(assets.id, assetId));
+  } catch (error) {
+    // Antrian masih akan mencoba ulang. Kalau berhasil, statusnya menjadi "ready".
+    await db.update(assets).set({ status: "failed" }).where(eq(assets.id, assetId));
+    throw error;
+  }
+}

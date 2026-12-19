@@ -1,0 +1,16 @@
+{
+  "name": "nimbus",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup": "pnpm install && pnpm build && pnpm db:setup",
+    "db:setup": "pnpm -C apps/server db:setup",
+    "build": "pnpm -C apps/server build && pnpm -C apps/web build",
+    "start": "concurrently -k -n api,worker,web \"pnpm -C apps/server start\" \"pnpm -C apps/server start:worker\" \"pnpm -C apps/web start\"",
+    "dev": "pnpm -C apps/server build && concurrently -k -n tsc,api,worker,web \"pnpm -C apps/server build:watch\" \"pnpm -C apps/server dev\" \"pnpm -C apps/server dev:worker\" \"pnpm -C apps/web dev\"",
+    "test": "pnpm -C apps/server test"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}
