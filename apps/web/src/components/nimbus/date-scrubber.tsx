@@ -51,6 +51,7 @@ export function DateScrubber({ marks, active, progress, onSeek }: Props) {
 
   const years = marks.filter((mark, i) => mark.month.slice(0, 4) !== marks[i - 1]?.month.slice(0, 4));
   const labelled = years.reduce<Mark[]>((kept, mark) => (mark.at - (kept.at(-1)?.at ?? -1) >= MIN_LABEL_GAP ? [...kept, mark] : kept), []);
+  const yearStarts = new Set(years.map((mark) => mark.month));
   const labelledMonths = new Set(labelled.map((mark) => mark.month));
 
   const fractionOf = (event: PointerEvent) => {
@@ -95,34 +96,46 @@ export function DateScrubber({ marks, active, progress, onSeek }: Props) {
       onKeyDown={onKey}
       data-on={awake ? "" : undefined}
       data-hover={on ? "" : undefined}
-      // Ukuran dan letak diukur dari Google Foto: jalur 56 px, 16 px dari tepi kanan layar.
-      className="group fixed top-24 right-4 select-none bottom-28 z-10 hidden w-14 cursor-pointer touch-none outline-none md:block"
+      className="group fixed top-24 right-0 bottom-28 z-10 hidden w-16 cursor-pointer touch-none outline-none select-none md:block"
     >
       <div className="absolute inset-0 group-focus-visible:outline-2 group-focus-visible:outline-accent">
-        {marks.map(({ month, at }) => {
-          const year = labelledMonths.has(month);
-          const style = { top: `${at * 100}%` };
-          return year ? (
-            <span
-              key={month}
-              className="absolute right-0.5 flex h-4 -translate-y-1/2 items-center rounded-[10px] bg-surface/60 px-1.5 text-[12px] leading-none font-medium text-text-muted tabular-nums"
-              style={style}
-            >
-              {month.slice(0, 4)}
-            </span>
-          ) : labelled.some((mark) => Math.abs(mark.at - at) < 0.03) ? null : (
-            <span key={month} className="absolute right-[9px] size-1 -translate-y-1/2 rounded-full bg-text-muted/35" style={style} />
-          );
-        })}
-        {/* Satu penanda untuk hover, seret, dan menggulir: garis biru 40 px dengan label di atasnya. */}
-        <div
-          className="pointer-events-none absolute right-0 h-px w-10 bg-accent opacity-0 transition-opacity duration-150 group-data-[hover]:opacity-100 group-data-[on]:opacity-100"
-          style={{ top: `${(pointer ?? progress) * 100}%` }}
-        >
-          <span className="absolute right-0 bottom-full flex h-[26px] items-center rounded-tl-[4px] bg-surface/90 px-2.5 text-[14px] leading-none font-medium whitespace-nowrap text-text tabular-nums shadow-[0_1px_2px_rgba(0,0,0,0.3)]">
-            {short(shown)}
-          </span>
+        <div className="absolute inset-0 opacity-50 transition-opacity group-data-[hover]:opacity-100 group-data-[on]:opacity-100">
+          {marks.map(({ month, at }) => {
+            const year = yearStarts.has(month);
+            return (
+              <span
+                key={month}
+                className={`absolute right-2 h-px bg-text-muted ${year ? "w-4" : "w-2"}`}
+                style={{ top: `${at * 100}%` }}
+              >
+                {labelledMonths.has(month) && (
+                  <span className="absolute right-full mr-1.5 -translate-y-1/2 text-caption font-semibold text-text-muted tabular-nums">
+                    {month.slice(0, 4)}
+                  </span>
+                )}
+              </span>
+            );
+          })}
         </div>
+        {/* Garis aktif: posisi gulir sekarang. Biru dan tebal, muncul saat menggulir atau saat kursor di penggaris. */}
+        <div
+          className="pointer-events-none absolute right-1 h-0.5 w-7 rounded-pill bg-accent opacity-0 transition-opacity group-data-[hover]:opacity-100 group-data-[on]:opacity-100"
+          style={{ top: `${progress * 100}%` }}
+        >
+          {!on && (
+            <span className="panel absolute right-10 hidden min-h-9 -translate-y-1/2 items-center rounded-pill px-3 text-small font-semibold whitespace-nowrap tabular-nums group-data-[on]:flex">
+              {label(active ?? shown)}
+            </span>
+          )}
+        </div>
+        {/* Garis hover: tempat kursor berada, abu-abu gelap dan tipis, dengan kapsul bulan di sampingnya. */}
+        {pointer !== null && (
+          <div className="pointer-events-none absolute right-1 h-px w-7 bg-text" style={{ top: `${pointer * 100}%` }}>
+            <span className="panel absolute right-10 flex min-h-9 -translate-y-1/2 items-center rounded-pill px-3 text-small font-semibold whitespace-nowrap tabular-nums">
+              {label(shown)}
+            </span>
+          </div>
+        )}
       </div>
     </div>
   );

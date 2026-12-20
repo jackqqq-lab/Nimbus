@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/logo/nimbus-logo.svg" alt="Logo Nimbus" width="96">
+
 # Nimbus
 
 **Cloud pribadi untuk foto, video, dan file.** Jalan di laptop Anda sendiri, di Windows, tanpa Docker.

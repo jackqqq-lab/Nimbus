@@ -197,7 +197,7 @@ export function Page({ title, meta, actions, scrubber, children }: PageProps) {
         </div>
         {actions}
       </header>
-      <main className={`px-3 pt-23 pb-32 md:pl-24 lg:pl-65 ${scrubber ? "md:pr-[4.5rem]" : ""}`}>{children}</main>
+      <main className={`px-3 pt-23 pb-32 md:pl-24 lg:pl-65 ${scrubber ? "md:pr-16" : ""}`}>{children}</main>
     </>
   );
 }
