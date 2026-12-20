@@ -95,6 +95,8 @@ export const assetExif = pgTable("asset_exif", {
   focalLength: real("focal_length"),
   latitude: doublePrecision("latitude"),
   longitude: doublePrecision("longitude"),
+  // Nama tempat dari koordinat. null: belum dicari, "": dicari tapi tidak ada hasilnya.
+  place: text("place"),
 });
 
 export const people = pgTable("people", {

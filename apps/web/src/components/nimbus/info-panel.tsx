@@ -32,9 +32,10 @@ export function InfoPanel({ asset, onChanged }: { asset: TimelineAsset; onChange
         [t("settings"), settings?.filter(Boolean).join(" · ")],
         [
           t("location"),
-          data.latitude !== null &&
+          data.place ||
+            (data.latitude !== null &&
             data.longitude !== null &&
-            `${coordinate.format(data.latitude)}; ${coordinate.format(data.longitude)}`,
+            `${coordinate.format(data.latitude)}; ${coordinate.format(data.longitude)}`),
         ],
       ]
     : [];
@@ -42,7 +43,7 @@ export function InfoPanel({ asset, onChanged }: { asset: TimelineAsset; onChange
   return (
     <aside
       aria-label={t("info")}
-      className="panel-dark absolute right-3 bottom-[76px] left-3 max-h-[45dvh] overflow-y-auto rounded-xl p-5 md:top-[76px] md:bottom-auto md:left-auto md:max-h-[calc(100%-152px)] md:w-80"
+      className="panel-dark absolute right-3 bottom-3 left-3 z-10 max-h-[45%] overflow-y-auto rounded-xl p-5 md:top-3 md:left-auto md:max-h-none md:w-80"
     >
       <dl className="flex flex-col gap-3 text-small">
         {entries.map(

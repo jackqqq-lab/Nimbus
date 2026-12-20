@@ -180,6 +180,7 @@ export function Timeline({ days, filter, view, zoom, selected, onToggle, onAdd, 
                       selected={asset !== undefined && selected.has(asset.id)}
                       selecting={selected.size > 0}
                       compact={tileHeight < COMPACT_WIDTH}
+                      canLike={view !== "trash"}
                       onSelect={(extend) => asset && void select(position, asset.id, extend)}
                       onOpen={() => openAt(position)}
                     />

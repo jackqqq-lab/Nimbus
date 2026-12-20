@@ -37,6 +37,8 @@ export type AssetDetail = TimelineAsset & {
   focalLength: number | null;
   latitude: number | null;
   longitude: number | null;
+  /** Nama tempat dari koordinat, misalnya "Bandung, Jawa Barat". */
+  place: string | null;
 };
 
 export type UploadResult = { id: string; duplicate: boolean };

@@ -38,7 +38,7 @@ export function DateScrubber({ marks, active, progress, onSeek }: Props) {
 
   useEffect(() => {
     setAwake(true);
-    const timer = window.setTimeout(() => setAwake(false), 1200);
+    const timer = window.setTimeout(() => setAwake(false), 2500);
     return () => window.clearTimeout(timer);
   }, [progress]);
 
@@ -99,17 +99,19 @@ export function DateScrubber({ marks, active, progress, onSeek }: Props) {
       className="group fixed top-24 right-0 bottom-28 z-10 hidden w-16 cursor-pointer touch-none outline-none select-none md:block"
     >
       <div className="absolute inset-0 group-focus-visible:outline-2 group-focus-visible:outline-accent">
-        <div className="absolute inset-0 opacity-50 transition-opacity group-data-[hover]:opacity-100 group-data-[on]:opacity-100">
+        {/* Rel tipis, dengan tanda bulan dan tahun menempel di sisi kirinya. */}
+        <span aria-hidden className="absolute inset-y-0 right-2 w-px rounded-pill bg-border" />
+        <div className="absolute inset-0 opacity-70 transition-opacity group-data-[hover]:opacity-100 group-data-[on]:opacity-100">
           {marks.map(({ month, at }) => {
             const year = yearStarts.has(month);
             return (
               <span
                 key={month}
-                className={`absolute right-2 h-px bg-text-muted ${year ? "w-4" : "w-2"}`}
+                className={`absolute right-[9px] h-px rounded-pill ${year ? "w-3.5 bg-text-muted" : "w-1.5 bg-text-muted/50"}`}
                 style={{ top: `${at * 100}%` }}
               >
                 {labelledMonths.has(month) && (
-                  <span className="absolute right-full mr-1.5 -translate-y-1/2 text-caption font-semibold text-text-muted tabular-nums">
+                  <span className="absolute right-full mr-2 -translate-y-1/2 text-caption font-bold text-text tabular-nums">
                     {month.slice(0, 4)}
                   </span>
                 )}
@@ -117,21 +119,18 @@ export function DateScrubber({ marks, active, progress, onSeek }: Props) {
             );
           })}
         </div>
-        {/* Garis aktif: posisi gulir sekarang. Biru dan tebal, muncul saat menggulir atau saat kursor di penggaris. */}
-        <div
-          className="pointer-events-none absolute right-1 h-0.5 w-7 rounded-pill bg-accent opacity-0 transition-opacity group-data-[hover]:opacity-100 group-data-[on]:opacity-100"
-          style={{ top: `${progress * 100}%` }}
-        >
+        {/* Garis aktif: posisi gulir sekarang. Selalu terlihat. Kapsul bulannya hilang setelah beberapa detik. */}
+        <div className="pointer-events-none absolute right-0 h-[3px] w-6 -translate-y-1/2 rounded-pill bg-accent shadow-[0_0_0_2px_var(--surface)]" style={{ top: `${progress * 100}%` }}>
           {!on && (
-            <span className="panel absolute right-10 hidden min-h-9 -translate-y-1/2 items-center rounded-pill px-3 text-small font-semibold whitespace-nowrap tabular-nums group-data-[on]:flex">
+            <span className="panel absolute right-9 flex min-h-9 -translate-y-1/2 items-center rounded-pill px-3 text-small font-semibold whitespace-nowrap tabular-nums opacity-0 transition-opacity duration-300 group-data-[on]:opacity-100" style={{ top: "50%" }}>
               {label(active ?? shown)}
             </span>
           )}
         </div>
-        {/* Garis hover: tempat kursor berada, abu-abu gelap dan tipis, dengan kapsul bulan di sampingnya. */}
+        {/* Garis hover: tempat kursor berada, dengan kapsul bulan di sampingnya. */}
         {pointer !== null && (
-          <div className="pointer-events-none absolute right-1 h-px w-7 bg-text" style={{ top: `${pointer * 100}%` }}>
-            <span className="panel absolute right-10 flex min-h-9 -translate-y-1/2 items-center rounded-pill px-3 text-small font-semibold whitespace-nowrap tabular-nums">
+          <div className="pointer-events-none absolute right-0 h-px w-6 bg-text" style={{ top: `${pointer * 100}%` }}>
+            <span className="panel absolute right-9 flex min-h-9 -translate-y-1/2 items-center rounded-pill px-3 text-small font-semibold whitespace-nowrap tabular-nums">
               {label(shown)}
             </span>
           </div>

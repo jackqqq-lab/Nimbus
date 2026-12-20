@@ -5,7 +5,7 @@ import { and, desc, eq, gt } from "drizzle-orm";
 import { hashPassword } from "../auth/password.js";
 import { config } from "../config.js";
 import { db } from "../db/client.js";
-import { albums, driveNodes, sharedLinks } from "../db/schema.js";
+import { albumAssets, albums, assets, driveNodes, sharedLinks } from "../db/schema.js";
 import { locate } from "../drive/drive.js";
 
 const MAX_DAYS = 90;
@@ -13,6 +13,8 @@ const MAX_DAYS = 90;
 export type NewLink = {
   albumId?: string;
   nodeId?: string;
+  /** Satu foto atau video: dibagikan lewat album sendiri yang berisi hanya item itu. */
+  assetId?: string;
   days: number;
   password: string | null;
   allowDownload: boolean;
@@ -20,10 +22,20 @@ export type NewLink = {
 
 const linkUrl = (token: string) => `${config.shareUrl}/s/${token}`;
 
-export async function createLink(ownerId: string, { albumId, nodeId, days, password, allowDownload }: NewLink) {
+export async function createLink(ownerId: string, { albumId, nodeId, assetId, days, password, allowDownload }: NewLink) {
   if (!Number.isInteger(days) || days < 1 || days > MAX_DAYS)
     throw new BadRequestException(`Masa berlaku 1 sampai ${MAX_DAYS} hari`);
   if (password !== null && password.length < 6) throw new BadRequestException("Password minimal 6 karakter");
+  if (assetId) {
+    const [asset] = await db
+      .select({ name: assets.originalName })
+      .from(assets)
+      .where(and(eq(assets.id, assetId), eq(assets.ownerId, ownerId)));
+    if (!asset) throw new NotFoundException();
+    const [album] = await db.insert(albums).values({ ownerId, name: `Dibagikan: ${asset.name}` }).returning({ id: albums.id });
+    await db.insert(albumAssets).values({ albumId: album!.id, assetId });
+    albumId = album!.id;
+  }
   if (albumId) {
     const [album] = await db
       .select({ id: albums.id })

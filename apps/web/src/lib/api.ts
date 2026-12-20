@@ -49,5 +49,5 @@ export function downloadZip(ids: string[]): void {
   form.remove();
 }
 
-export const assetUrl = (id: string, file: "thumbnail" | "preview" | "video" | "original" | "live-pair") =>
+export const assetUrl = (id: string, file: "thumbnail" | "preview" | "video" | "original" | "compatible" | "live-pair") =>
   `/api/assets/${id}/${file}`;

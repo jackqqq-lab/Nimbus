@@ -8,6 +8,7 @@ import { LiveVideo } from "./live-video";
 
 const MAX_SCALE = 5;
 const SWIPE_DISTANCE = 60;
+const WHEEL_COOLDOWN = 450;
 
 type View = { scale: number; x: number; y: number };
 type Point = { x: number; y: number };
@@ -19,17 +20,24 @@ type Props = {
   placeholder: string;
   alt: string;
   liveVideoId: string | null;
+  /** Mode zoom: scroll memperbesar dan memperkecil, tahan klik kiri untuk menggeser. */
+  zoomMode: boolean;
+  /** Tingkat zoom dari penggeser di bilah atas, dan pelaporan balik saat zoom berubah dari scroll atau cubit. */
+  zoom: number;
+  onZoom: (scale: number) => void;
   onPrevious: () => void;
   onNext: () => void;
 };
 
 /**
- * Foto layar penuh: scroll, cubit, atau ketuk dua kali untuk zoom, geser untuk pindah foto.
+ * Foto di penampil: dalam mode zoom, scroll memperbesar dan menahan klik kiri menggeser. Di luar mode zoom, scroll
+ * pindah ke foto sebelumnya atau berikutnya. Cubit memperbesar di layar sentuh, dan geser pindah foto.
  * Live Photo diputar dengan menahan foto, atau lewat tanda LIVE.
  */
-export function ZoomableImage({ src, placeholder, alt, liveVideoId, onPrevious, onNext }: Props) {
+export function ZoomableImage({ src, placeholder, alt, liveVideoId, zoomMode, zoom, onZoom, onPrevious, onNext }: Props) {
   const t = useTranslations("live");
-  const live = useLivePress(liveVideoId !== null, { hover: false });
+  // Live Photo diputar saat kursor ada di fotonya (bukan di tanda LIVE), atau saat foto ditahan di layar sentuh.
+  const live = useLivePress(liveVideoId !== null, { hover: true });
   const [progress, setProgress] = useState(0);
   const area = useRef<HTMLDivElement>(null);
   const pointers = useRef(new Map<number, Point>());
@@ -60,10 +68,33 @@ export function ZoomableImage({ src, placeholder, alt, liveVideoId, onPrevious, 
 
   // React memasang listener wheel sebagai pasif, jadi preventDefault perlu listener sendiri.
   const onWheel = useRef<(event: WheelEvent) => void>(undefined);
+  const lastWheel = useRef(0);
   onWheel.current = (event) => {
     event.preventDefault();
+    if (!zoomMode && view.scale === 1) {
+      // Satu putaran scroll satu foto. Jeda ini menahan sisa gerakan trackpad yang masih mengalir.
+      const now = Date.now();
+      if (Math.abs(event.deltaY) < 4 || now - lastWheel.current < WHEEL_COOLDOWN) return;
+      lastWheel.current = now;
+      if (event.deltaY > 0) onNext();
+      else onPrevious();
+      return;
+    }
     zoomAt({ x: event.clientX, y: event.clientY }, Math.exp(-event.deltaY / 300));
   };
+  useEffect(() => {
+    if (!zoomMode) setView(RESET);
+  }, [zoomMode]);
+  // Penggeser di bilah atas menentukan zoom, dan sebaliknya zoom dari scroll dilaporkan ke penggeser.
+  useEffect(() => {
+    setView((current) =>
+      Math.abs(current.scale - zoom) < 0.01
+        ? current
+        : clamp({ scale: zoom, x: (current.x * zoom) / current.scale, y: (current.y * zoom) / current.scale }),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [zoom]);
+  useEffect(() => onZoom(view.scale), [view.scale, onZoom]);
   useEffect(() => {
     const element = area.current;
     const listener = (event: WheelEvent) => onWheel.current?.(event);
@@ -75,7 +106,7 @@ export function ZoomableImage({ src, placeholder, alt, liveVideoId, onPrevious, 
     event.currentTarget.setPointerCapture(event.pointerId);
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
     swipeStart.current =
-      pointers.current.size === 1 && view.scale === 1 ? { x: event.clientX, y: event.clientY } : null;
+      pointers.current.size === 1 && view.scale === 1 && !zoomMode ? { x: event.clientX, y: event.clientY } : null;
     setTouching(true);
     if (pointers.current.size === 1) live.handlers.onPointerDown(event);
     else live.stop();
@@ -120,10 +151,9 @@ export function ZoomableImage({ src, placeholder, alt, liveVideoId, onPrevious, 
         onPointerMove={onPointerMove}
         onPointerUp={onPointerEnd}
         onPointerCancel={onPointerEnd}
-        onDoubleClick={(event) =>
-          view.scale > 1 ? setView(RESET) : zoomAt({ x: event.clientX, y: event.clientY }, 2.5)
-        }
-        className={`absolute inset-0 touch-none select-none ${view.scale > 1 ? "cursor-grab active:cursor-grabbing" : ""}`}
+        onPointerEnter={live.handlers.onPointerEnter}
+        onPointerLeave={live.handlers.onPointerLeave}
+        className={`absolute inset-0 touch-none select-none ${zoomMode || view.scale > 1 ? "cursor-grab active:cursor-grabbing" : ""}`}
       >
         <div
           className={`size-full ${touching ? "" : "transition-transform"}`}
@@ -144,10 +174,8 @@ export function ZoomableImage({ src, placeholder, alt, liveVideoId, onPrevious, 
       {liveVideoId && (
         <LiveBadge
           aria-label={t("play")}
-          onPointerEnter={(event) => event.pointerType === "mouse" && live.play()}
-          onPointerLeave={live.stop}
           onClick={live.play}
-          className="absolute top-[76px] left-4"
+          className="absolute top-3 left-3"
         />
       )}
       {live.playing && (

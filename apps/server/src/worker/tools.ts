@@ -65,7 +65,7 @@ export async function readMetadata(path: string) {
 }
 
 type Probe = {
-  streams?: { codec_type?: string; width?: number; height?: number; color_transfer?: string }[];
+  streams?: { codec_type?: string; codec_name?: string; width?: number; height?: number; color_transfer?: string }[];
   stream_groups?: unknown[];
 };
 
@@ -123,6 +123,21 @@ export async function makeImages(
 
   const result = (await probe(preview)).streams?.[0];
   return { width: result?.width ?? 0, height: result?.height ?? 0 };
+}
+
+/** JPEG paling kompatibel dengan ukuran asli, dari format apa pun (HEIC, PNG, WebP, ...). */
+export async function makeJpeg(input: string, displayP3: boolean, output: string): Promise<void> {
+  const info = await probe(input);
+  const source = info.stream_groups?.length ? "[0:g:0]" : "[0:v:0]";
+  const filter = `${source}${toneMap(info)}${displayP3 ? P3_TO_SRGB : ""}format=rgb24,scale=out_color_matrix=bt709:out_range=pc,format=yuvj420p[out]`;
+  await ffmpeg(["-i", input, "-filter_complex", filter, "-map", "[out]", "-frames:v", "1", "-q:v", "2", output]);
+}
+
+/** True kalau file video ini sudah MP4 berisi H.264, jadi tidak perlu dikonversi. */
+export async function isH264Mp4(path: string): Promise<boolean> {
+  if (!/\.(mp4|m4v)$/i.test(path)) return false;
+  const codec = (await probe(path)).streams?.find((stream) => stream.codec_type === "video")?.codec_name;
+  return codec === "h264";
 }
 
 const RAW = { ...OPTIONS, encoding: "buffer" as const };

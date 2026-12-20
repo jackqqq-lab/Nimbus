@@ -4,6 +4,7 @@ import type { TimelineAsset } from "@nimbus/shared";
 import { assetUrl } from "@/lib/api";
 import { formatDateTime, formatDuration } from "@/lib/format";
 import { liveAutoplay } from "@/lib/preference";
+import { useLibraryAction } from "@/lib/use-library-action";
 import { useLivePress } from "@/lib/use-live-press";
 import { LiveBadge } from "./live-badge";
 import { LiveVideo } from "./live-video";
@@ -15,6 +16,8 @@ type Props = {
   selecting: boolean;
   /** Thumbnail kecil: tanda dan tombolnya disembunyikan supaya fotonya tetap terlihat. */
   compact: boolean;
+  /** Tombol suka muncul saat kursor di atas foto. Mati di Sampah. */
+  canLike: boolean;
   onSelect: (extend: boolean) => void;
   onOpen: () => void;
 };
@@ -24,11 +27,13 @@ export function PhotoTile({ asset, ...props }: Props) {
   return <LoadedTile asset={asset} {...props} />;
 }
 
-function LoadedTile({ asset, selected, selecting, compact, onSelect, onOpen }: Props & { asset: TimelineAsset }) {
+function LoadedTile({ asset, selected, selecting, compact, canLike, onSelect, onOpen }: Props & { asset: TimelineAsset }) {
   const t = useTranslations();
   const locale = useLocale();
   const autoplay = liveAutoplay.use() === "on";
-  const live = useLivePress(asset.liveVideoId !== null, { hover: true });
+  // Video diputar sebagai pratinjau dengan cara yang sama seperti Live Photo.
+  const live = useLivePress(asset.liveVideoId !== null || asset.kind === "video", { hover: true });
+  const { run } = useLibraryAction();
 
   const date = formatDateTime(locale, asset.takenLocal);
   const alt = asset.liveVideoId
@@ -56,7 +61,7 @@ function LoadedTile({ asset, selected, selecting, compact, onSelect, onOpen }: P
         />
       </button>
 
-      {asset.liveVideoId && live.playing && <LiveVideo videoId={asset.liveVideoId} fit="cover" onEnded={live.stop} />}
+      {live.playing && <LiveVideo videoId={asset.liveVideoId ?? asset.id} fit="cover" onEnded={live.stop} />}
       {selected && (
         <span className="pointer-events-none absolute inset-0 rounded-thumb ring-3 ring-accent ring-inset" aria-hidden />
       )}
@@ -89,11 +94,28 @@ function LoadedTile({ asset, selected, selecting, compact, onSelect, onOpen }: P
           <Check className="size-4" strokeWidth={3} aria-hidden />
         </span>
       </button>
-      {asset.isFavorite && (
-        <Heart
-          className="pointer-events-none absolute bottom-2 left-2 size-4 fill-fav text-fav drop-shadow"
-          aria-hidden
-        />
+      {canLike && !compact ? (
+        <button
+          type="button"
+          aria-pressed={asset.isFavorite}
+          aria-label={t(asset.isFavorite ? "actions.unfavorite" : "actions.favorite")}
+          onClick={() => run({ action: asset.isFavorite ? "unfavorite" : "favorite", ids: [asset.id] })}
+          className={`absolute bottom-0 left-0 grid size-11 place-items-center text-on-dark focus-visible:opacity-100 ${
+            asset.isFavorite ? "" : "opacity-0 group-hover:opacity-100 max-md:opacity-100"
+          }`}
+        >
+          <Heart
+            className={`size-5 drop-shadow ${asset.isFavorite ? "fill-fav text-fav" : ""}`}
+            aria-hidden
+          />
+        </button>
+      ) : (
+        asset.isFavorite && (
+          <Heart
+            className="pointer-events-none absolute bottom-2 left-2 size-4 fill-fav text-fav drop-shadow"
+            aria-hidden
+          />
+        )
       )}
       {asset.kind === "video" && !compact && (
         <span className="pointer-events-none absolute right-1 bottom-1 flex items-center gap-1 rounded-pill bg-badge px-2 py-0.5 text-caption font-semibold text-on-dark tabular-nums">

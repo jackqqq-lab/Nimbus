@@ -17,6 +17,11 @@ import {
 } from "@nestjs/common";
 import type { User } from "@nimbus/shared";
 import type { Request, Response } from "express";
+import { randomUUID } from "node:crypto";
+import { rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, parse } from "node:path";
+import { isH264Mp4, makeJpeg, readMetadata } from "../worker/tools.js";
 import { CurrentUser } from "../auth/auth.guard.js";
 import { AssetsService } from "./assets.service.js";
 import { encodedVideoPath, previewPath, thumbnailPath } from "./files.js";
@@ -127,6 +132,33 @@ export class AssetsController {
     const { kind } = await this.assets.findFile(user.id, id);
     if (kind !== "video") throw new NotFoundException();
     sendMedia(response, encodedVideoPath(id), "video/mp4");
+  }
+
+  /** Unduhan paling kompatibel: JPEG untuk foto, MP4 H.264 untuk video. Bila file aslinya sudah begitu, dikirim apa adanya. */
+  @Get("assets/:id/compatible")
+  async compatible(@CurrentUser() user: User, @Param("id", ParseUUIDPipe) id: string, @Res() response: Response) {
+    const { kind, path, originalName } = await this.assets.findFile(user.id, id);
+    const base = parse(originalName).name;
+    const done = (error?: Error | null) => {
+      if (error && !response.headersSent) response.status(404).end();
+    };
+    if (kind === "video") {
+      if (await isH264Mp4(path)) return void response.download(path, originalName, { dotfiles: "allow" }, done);
+      return void response.download(encodedVideoPath(id), `${base}.mp4`, { dotfiles: "allow" }, done);
+    }
+    if (/\.jpe?g$/i.test(originalName)) return void response.download(path, originalName, { dotfiles: "allow" }, done);
+
+    const output = join(tmpdir(), `nimbus-${randomUUID()}.jpg`);
+    try {
+      await makeJpeg(path, (await readMetadata(path)).displayP3, output);
+    } catch {
+      await rm(output, { force: true });
+      throw new NotFoundException();
+    }
+    response.download(output, `${base}.jpg`, (error) => {
+      done(error);
+      void rm(output, { force: true });
+    });
   }
 
   @Get("assets/:id/original")

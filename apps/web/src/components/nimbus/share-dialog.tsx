@@ -9,13 +9,13 @@ import { useToast } from "./toast";
 
 const DAYS = [1, 3, 7, 14, 30, 90];
 
-type Props = { name: string; target: { albumId: string } | { nodeId: string }; onClose: () => void };
+type Props = { name: string; target: { albumId: string } | { assetId: string } | { nodeId: string }; onClose: () => void };
 
 export function ShareDialog({ name, target, onClose }: Props) {
   const t = useTranslations();
   const toast = useToast();
   const client = useQueryClient();
-  const isAlbum = "albumId" in target;
+  const isAlbum = !("nodeId" in target);
   const [days, setDays] = useState(7);
   const [password, setPassword] = useState("");
   const [allowDownload, setAllowDownload] = useState(true);

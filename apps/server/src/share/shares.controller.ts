@@ -23,12 +23,14 @@ export class SharesController {
 
   @Post()
   create(@CurrentUser() user: User, @Body() body: Record<string, unknown>) {
-    const { albumId, nodeId, days, password, allowDownload } = body;
-    if (!isUuid(albumId) && !isUuid(nodeId)) throw new BadRequestException("Pilih album atau file yang dibagikan");
+    const { albumId, nodeId, assetId, days, password, allowDownload } = body;
+    if (!isUuid(albumId) && !isUuid(nodeId) && !isUuid(assetId))
+      throw new BadRequestException("Pilih album, foto, atau file yang dibagikan");
     if (password && typeof password !== "string") throw new BadRequestException("Password tidak valid");
     return createLink(user.id, {
       albumId: isUuid(albumId) ? albumId : undefined,
       nodeId: isUuid(nodeId) ? nodeId : undefined,
+      assetId: isUuid(assetId) ? assetId : undefined,
       days: Number(days),
       password: (password as string) || null,
       allowDownload: allowDownload !== false,

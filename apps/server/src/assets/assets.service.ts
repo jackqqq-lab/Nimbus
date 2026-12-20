@@ -11,6 +11,7 @@ import { type Filter, filterAssets, timelineColumns } from "./filter.js";
 import { ingest } from "./ingest.js";
 import { linkManually, oppositeKind, secondsFrom, unlink } from "./live-photo.js";
 import { toLocalTime } from "./local-time.js";
+import { resolvePlace } from "./place.js";
 import { originalFiles, type ZipFile } from "./zip.js";
 
 export const QUEUE = "QUEUE";
@@ -95,11 +96,13 @@ export class AssetsService {
         focalLength: assetExif.focalLength,
         latitude: assetExif.latitude,
         longitude: assetExif.longitude,
+        place: assetExif.place,
       })
       .from(assets)
       .leftJoin(assetExif, eq(assetExif.assetId, assets.id))
       .where(and(eq(assets.id, id), eq(assets.ownerId, ownerId)));
     if (!row) throw new NotFoundException();
+    if (row.place === null && row.latitude !== null && row.longitude !== null) resolvePlace(id, row.latitude, row.longitude);
     return row;
   }
 
