@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import type { SharedLink } from "@nimbus/shared";
-import { EmptyState } from "@/components/ui/status";
+import { EmptyState, Loading, RowSkeleton } from "@/components/ui/status";
 import { LoadError } from "@/components/nimbus/load-error";
 import { Page } from "@/components/nimbus/shell";
 import { useToast } from "@/components/nimbus/toast";
@@ -17,6 +17,7 @@ import { sharesQuery } from "@/lib/queries";
 export default function SharesPage() {
   const t = useTranslations("share");
   const nav = useTranslations("nav");
+  const loading = useTranslations("common")("loading");
   const locale = useLocale();
   const client = useQueryClient();
   const toast = useToast();
@@ -27,6 +28,11 @@ export default function SharesPage() {
     <Page title={nav("shares")}>
       {links.isError && !links.data && <LoadError onRetry={() => links.refetch()} />}
       {links.data?.length === 0 && <EmptyState>{t("empty")}</EmptyState>}
+      {links.isPending && (
+        <Loading label={loading} className="flex flex-col gap-3 pt-2">
+          {[0, 1, 2].map((index) => <RowSkeleton key={index} />)}
+        </Loading>
+      )}
       <ul className="flex flex-col gap-3 pt-2">
         {links.data?.map((link) => (
           <li
@@ -49,7 +55,7 @@ export default function SharesPage() {
               variant="soft"
               onClick={() =>
                 navigator.clipboard.writeText(link.url).then(
-                  () => toast({ text: t("copied") }),
+                  () => toast({ text: t("copied"), kind: "success" }),
                   () => {},
                 )
               }

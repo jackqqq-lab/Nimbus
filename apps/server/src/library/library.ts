@@ -45,7 +45,7 @@ export async function applyAction(ownerId: string, action: LibraryAction, ids: s
   await db
     .update(assets)
     .set(typeof change === "function" ? change() : change)
-    .where(withLiveVideos(ownerId, ids));
+    .where(action === "favorite" ? and(withLiveVideos(ownerId, ids), eq(assets.isArchived, false)) : withLiveVideos(ownerId, ids));
 }
 
 /** Menghapus permanen. Datanya dulu, supaya tidak pernah ada foto di web yang filenya sudah hilang. */

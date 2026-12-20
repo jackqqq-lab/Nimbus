@@ -111,7 +111,7 @@ export async function makeImages(
   const filter =
     `${source}${toneMap(info)}${displayP3 ? P3_TO_SRGB : ""}split[a][b];` +
     `[a]${fit(2048)}[preview];` +
-    `[b]scale=w=400:h=400:force_original_aspect_ratio=increase,crop=400:400[thumb]`;
+    `[b]scale=w=720:h=720:force_original_aspect_ratio=decrease[thumb]`;
   const webp = ["-frames:v", "1", "-c:v", "libwebp"];
 
   await ffmpeg([

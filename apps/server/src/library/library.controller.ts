@@ -1,16 +1,30 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Post, Query, Res } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, Post, Query, Res } from "@nestjs/common";
 import type { LibraryAction, User } from "@nimbus/shared";
 import type { Response } from "express";
 import { originalFiles, sendZip } from "../assets/zip.js";
+import { AuthService } from "../auth/auth.service.js";
 import { CurrentUser } from "../auth/auth.guard.js";
 import { readIds } from "../http.js";
 import { applyAction, cameras, deleteFailed, emptyTrash, mapPoints, memories, storage } from "./library.js";
 
 @Controller("library")
 export class LibraryController {
+  constructor(@Inject(AuthService) private readonly auth: AuthService) {}
+
+  /** Hapus permanen selalu meminta password, supaya sesi yang tertinggal terbuka tidak bisa menghapus semuanya. */
+  private confirm(user: User, password: unknown) {
+    return this.auth.confirmPassword(user.id, typeof password === "string" ? password : "");
+  }
+
   @HttpCode(204)
   @Post("actions")
-  action(@CurrentUser() user: User, @Body("action") action: LibraryAction, @Body("ids") ids: unknown) {
+  async action(
+    @CurrentUser() user: User,
+    @Body("action") action: LibraryAction,
+    @Body("ids") ids: unknown,
+    @Body("password") password: unknown,
+  ) {
+    if (action === "purge") await this.confirm(user, password);
     return applyAction(user.id, action, readIds(ids));
   }
 
@@ -22,7 +36,8 @@ export class LibraryController {
 
   @HttpCode(204)
   @Delete("trash")
-  emptyTrash(@CurrentUser() user: User) {
+  async emptyTrash(@CurrentUser() user: User, @Body("password") password: unknown) {
+    await this.confirm(user, password);
     return emptyTrash(user.id);
   }
 

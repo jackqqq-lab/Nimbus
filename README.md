@@ -1,11 +1,10 @@
 <div align="center">
 
-<img src="docs/logo/nimbus-logo.svg" alt="Logo Nimbus" width="96">
-
-# Nimbus
+<img src="docs/logo/nimbus-banner.png" alt="Nimbus" width="420">
 
 **Cloud pribadi untuk foto, video, dan file.** Jalan di laptop Anda sendiri, di Windows, tanpa Docker.
 
+![Versi](https://img.shields.io/badge/versi-dev--1.0-2563eb)
 ![Status](https://img.shields.io/badge/status-dalam%20pengembangan-orange)
 ![Platform](https://img.shields.io/badge/platform-Windows-0078d4)
 ![Next.js](https://img.shields.io/badge/web-Next.js%2016-000000)
@@ -32,7 +31,10 @@ Layanan seperti iCloud Photos dan Google Foto nyaman, tapi foto Anda tinggal di 
 - Loncat ke bulan lewat jendela tahun dan bulan bersampul, atau bilah gulir tipis di tepi kanan.
 - Favorit, Album, Arsip, Sampah, Peta, dan Kenangan "tahun lalu".
 - Orang: wajah dikelompokkan di laptop sendiri, tanpa dikirim ke mana pun.
-- Pilih banyak foto dengan Shift+klik, unduh sebagai ZIP, tarik file atau satu folder penuh untuk upload.
+- Penampil foto gaya iCloud: zoom dengan gulir, pindah foto dengan gulir atau panah, panel info, dan menu unduh (Live Photo ZIP, file asli, atau yang paling kompatibel).
+- Pilih banyak foto dengan Ctrl+klik atau Shift+klik. Ctrl+A memilih semua, Ctrl+D membatalkan pilihan. Klik kanan membuka menu aksi.
+- Ganti nama album atau orang dengan klik dua kali, lalu konfirmasi lewat dialog.
+- Unduh sebagai ZIP, tarik file atau satu folder penuh untuk upload.
 
 **File dan berbagi**
 - Drive: folder dan file biasa dengan sampah sendiri, dan upload yang bisa dilanjutkan.
@@ -45,6 +47,8 @@ Layanan seperti iCloud Photos dan Google Foto nyaman, tapi foto Anda tinggal di 
 
 **Rasa pemakaian**
 - Tema terang, gelap, atau ikut sistem, dengan bahasa Indonesia sebagai bahasa utama.
+- Notifikasi bertumpuk di pojok kanan bawah, dikelompokkan menurut warna (biru, hijau, kuning, merah). Proses panjang bisa diciutkan dan tetap dipantau.
+- Skeleton saat data dimuat, supaya halaman tidak melompat.
 - Bisa dibuka dari HP lewat Tailscale.
 - Database dicadangkan tiap hari.
 
@@ -52,6 +56,10 @@ Layanan seperti iCloud Photos dan Google Foto nyaman, tapi foto Anda tinggal di 
   <tr>
     <td width="50%"><img src="docs/screenshots/library-gelap.jpg" alt="Galeri dalam tema gelap"><br><sub>Tema gelap</sub></td>
     <td width="50%"><img src="docs/screenshots/loncat-bulan.jpg" alt="Jendela loncat ke bulan"><br><sub>Loncat ke bulan, dengan sampul tiap bulan</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/pilih-banyak.jpg" alt="Beberapa foto terpilih, mengecil dengan bingkai biru"><br><sub>Pilih banyak foto: tile mengecil dan bilah aksi muncul di atas</sub></td>
+    <td width="50%"><img src="docs/screenshots/penampil.jpg" alt="Penampil foto dengan deretan thumbnail"><br><sub>Penampil foto dengan zoom, info, unduh, dan thumbnail</sub></td>
   </tr>
   <tr>
     <td colspan="2"><img src="docs/screenshots/pengaturan.jpg" alt="Halaman Pengaturan dengan lokasi penyimpanan"><br><sub>Pengaturan: tema, Live Photo, dan lokasi penyimpanan</sub></td>
@@ -87,13 +95,34 @@ Perubahan tampilan dicatat di [`design-system.md`](design-system.md).
 
 Node.js 24.7 atau lebih baru, npm, PostgreSQL, ExifTool, dan ffmpeg (keduanya ada di PATH).
 
-## Menjalankan pertama kali
+## Menjalankan
+
+<img src="docs/logo/nimbus-app-icon.png" alt="Ikon Nimbus" width="72" align="right">
 
 1. Salin `.env.example` menjadi `.env`, lalu isi `PGPASSWORD`.
-2. `npm run setup` memasang paket, membangun aplikasi, dan menyiapkan database.
-3. `npm start`, lalu buka http://localhost:3000.
+2. Pasang perintah `nimbus` sekali dari folder proyek: `npm link`.
+3. `nimbus setup` memasang paket, membangun aplikasi, dan menyiapkan database.
+4. `nimbus start`, lalu buka http://localhost:3000 (atau `nimbus open`).
 
-Setelah kode berubah, jalankan `npm run setup` lagi. Untuk development, cukup `npm run dev` (pasang paket, migrasi database, lalu hot reload API, worker, dan web), tanpa setup terlebih dahulu.
+Tanpa `npm link`, pakai `node bin/nimbus.mjs <perintah>`. Setelah kode berubah, jalankan `nimbus setup` lagi. Untuk development, cukup `npm run dev` (pasang paket, migrasi database, lalu hot reload API, worker, dan web).
+
+### Perintah `nimbus`
+
+`nimbus` menjalankan API, worker, link berbagi, dan web di latar belakang tanpa jendela terminal. Dijalankan tanpa perintah, `nimbus` membuka menu interaktif (↑↓ pilih, Enter jalankan, `q` keluar). `nimbus help` menampilkan daftar perintah.
+
+| Perintah | Fungsi |
+|---|---|
+| `nimbus setup` | Pasang paket, bangun, dan siapkan database |
+| `nimbus start` | Jalankan semua layanan. Menunggu PostgreSQL siap |
+| `nimbus stop` / `nimbus restart` | Hentikan atau mulai ulang, hanya proses yang dijalankan `nimbus` |
+| `nimbus status` | Lihat layanan yang berjalan |
+| `nimbus logs api -f` | Baca log (`api`, `worker`, `share`, `web`), `-f` untuk mengikuti |
+| `nimbus open` | Buka Nimbus di browser |
+| `nimbus autostart on` | Jalan otomatis setiap login Windows lewat Task Scheduler, tanpa jendela. `off` untuk mematikan |
+| `nimbus doctor` | Periksa Node, `.env`, ffmpeg, exiftool, PostgreSQL, dan folder data |
+| `nimbus menu` | Buka menu interaktif |
+
+Port bawaan 3000 (API dan pintu masuk), 3001 (web), dan 3100 (link berbagi) bisa diubah lewat `PORT`, `WEB_PORT`, dan `SHARE_PORT` di `.env`. Status dan log disimpan di folder `.nimbus/`, yang diabaikan Git.
 
 ## Membuka dari HP
 

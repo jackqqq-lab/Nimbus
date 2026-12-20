@@ -10,6 +10,7 @@ import type { DriveNode } from "@nimbus/shared";
 import { DrivePreview } from "@/components/nimbus/drive-preview";
 import { DropOverlay } from "@/components/nimbus/drop-overlay";
 import { FolderPicker } from "@/components/nimbus/folder-picker";
+import { Loading, RowSkeleton } from "@/components/ui/status";
 import { LoadError } from "@/components/nimbus/load-error";
 import { ShareDialog } from "@/components/nimbus/share-dialog";
 import { Page } from "@/components/nimbus/shell";
@@ -62,7 +63,7 @@ function Drive() {
   const refresh = () => client.invalidateQueries({ queryKey: ["drive"] });
   const restore = (id: string) =>
     postJson(`/drive/nodes/${id}/restore`, {})
-      .catch(() => toast({ text: common("failed") }))
+      .catch(() => toast({ text: common("failed"), kind: "danger" }))
       .finally(refresh);
   const remove = async ({ id, name }: DriveNode) => {
     close();
@@ -70,7 +71,7 @@ function Drive() {
       await postJson(`/drive/nodes/${id}/trash`, {});
       toast({ text: t("removed", { name }), undo: () => void restore(id) });
     } catch {
-      toast({ text: common("failed") });
+      toast({ text: common("failed"), kind: "danger" });
     }
     await refresh();
   };
@@ -166,6 +167,10 @@ function Drive() {
 
       {isError && !nodes ? (
         <LoadError onRetry={() => refetch()} />
+      ) : !nodes ? (
+        <Loading label={common("loading")} className="flex flex-col gap-3">
+          {[0, 1, 2, 3, 4].map((index) => <RowSkeleton key={index} />)}
+        </Loading>
       ) : nodes?.length === 0 ? (
         <div className="grid min-h-60 place-items-center rounded-lg border-2 border-dashed border-accent/35 p-8 text-center">
           {t(inTrash ? "emptyTrash" : "empty")}

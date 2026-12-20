@@ -10,7 +10,7 @@ const UNDO: Partial<Record<LibraryAction, { action: LibraryAction; text: string 
   archive: { action: "unarchive", text: "actions.doneArchive" },
 };
 
-type Request = { action: LibraryAction; ids: string[] };
+type Request = { action: LibraryAction; ids: string[]; password?: string };
 
 export function useLibraryAction() {
   const t = useTranslations();
@@ -23,7 +23,7 @@ export function useLibraryAction() {
       const undo = UNDO[action];
       if (undo) toast({ text: t(undo.text, { count: ids.length }), undo: () => mutate({ action: undo.action, ids }) });
     },
-    onError: () => toast({ text: t("common.failed") }),
+    onError: () => toast({ text: t("common.failed"), kind: "danger" }),
     onSettled: () => refreshTimeline(client),
   });
   return { run: mutate, runAsync: mutateAsync };

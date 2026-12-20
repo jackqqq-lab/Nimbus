@@ -6,6 +6,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialogs";
 import { ErrorText } from "@/components/ui/field";
+import { CardSkeleton, Loading } from "@/components/ui/status";
 import { Modal } from "@/components/ui/modal";
 import { PathPicker } from "./path-picker";
 import { ApiError, api, postJson } from "@/lib/api";
@@ -15,6 +16,7 @@ import { storageJobQuery, storageLocationQuery } from "@/lib/queries";
 /** Satu lokasi untuk foto asli, thumbnail, Drive, dan cadangan, dan pemindahannya ke folder atau drive lain. */
 export function StorageSettings() {
   const t = useTranslations("settings");
+  const common = useTranslations("common");
   const locale = useLocale();
   const client = useQueryClient();
   const { data } = useQuery(storageLocationQuery);
@@ -38,7 +40,12 @@ export function StorageSettings() {
     onSuccess: () => client.invalidateQueries({ queryKey: ["storage", "job"] }),
   });
 
-  if (!data) return null;
+  if (!data)
+    return (
+      <Loading label={common("loading")}>
+        <CardSkeleton lines={3} />
+      </Loading>
+    );
   const finished = job && (job.phase === "done" || job.phase === "failed") ? job : null;
 
   return (

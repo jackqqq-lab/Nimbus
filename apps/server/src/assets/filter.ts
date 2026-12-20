@@ -73,7 +73,7 @@ const exifMatches = (...conditions: (SQL | undefined)[]) =>
 
 const VIEW_CONDITIONS: Record<(typeof VIEWS)[number], SQL | undefined> = {
   library: and(isNull(assets.deletedAt), eq(assets.isArchived, false)),
-  favorites: and(isNull(assets.deletedAt), eq(assets.isFavorite, true)),
+  favorites: and(isNull(assets.deletedAt), eq(assets.isArchived, false), eq(assets.isFavorite, true)),
   archive: and(isNull(assets.deletedAt), eq(assets.isArchived, true)),
   trash: isNotNull(assets.deletedAt),
   all: isNull(assets.deletedAt),
@@ -89,8 +89,8 @@ export function filterAssets(ownerId: string, filter: Filter): SQL | undefined {
     eq(assets.ownerId, ownerId),
     eq(assets.status, "ready"),
     eq(assets.isHidden, false),
-    // Isi album tetap tampil walaupun fotonya diarsipkan.
-    VIEW_CONDITIONS[view ?? (album ? "all" : "library")],
+    // Yang disembunyikan tidak tampil di mana pun selain halaman Tersembunyi, termasuk di dalam album dan orang.
+    VIEW_CONDITIONS[view ?? "library"],
     kind === "live" ? isNotNull(assets.liveVideoId) : kind && and(eq(assets.kind, kind), isNull(assets.liveVideoId)),
     album
       ? exists(

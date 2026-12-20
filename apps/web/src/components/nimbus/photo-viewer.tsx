@@ -19,16 +19,17 @@ import {
   ZoomIn,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { LibraryAction } from "@nimbus/shared";
 import { Button } from "@/components/ui/button";
-import { ConfirmDialog } from "@/components/ui/dialogs";
+import { PurgeDialog, TrashDialog } from "@/components/ui/dialogs";
 import { assetUrl } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { detailQuery, monthQuery } from "@/lib/queries";
 import { type MonthInfo, neighbor, type Position } from "@/lib/timeline-layout";
 import { useLibraryAction } from "@/lib/use-library-action";
-import { AlbumPicker } from "./album-picker";
+import { AssetMenu, compatibleUrl } from "./asset-menu";
+import type { Point } from "./popup-menu";
 import { InfoPanel } from "./info-panel";
 import type { LibraryView } from "./library";
 import { ShareDialog } from "./share-dialog";
@@ -37,6 +38,8 @@ import { ZoomableImage } from "./zoomable-image";
 type Props = {
   filter: string;
   view: LibraryView;
+  /** Buka dengan panel info, misalnya dari menu "Info" di grid. */
+  initialInfo?: boolean;
   position: Position;
   months: MonthInfo[];
   onMove: (position: Position) => void;
@@ -64,17 +67,58 @@ function around(months: MonthInfo[], position: Position, step: -1 | 1): Position
   return found;
 }
 
+/**
+ * Video yang sedang dilihat. Saat berganti, video lama dihentikan dan sumbernya dilepas: elemen yang sekadar
+ * dibuang dari halaman bisa tetap bersuara sampai browser membersihkannya, sehingga video bertumpuk.
+ */
+function StageVideo({ id, onPrevious, onNext }: { id: string; onPrevious: () => void; onNext: () => void }) {
+  const video = useRef<HTMLVideoElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const last = useRef(0);
+  const go = useRef({ onPrevious, onNext });
+  go.current = { onPrevious, onNext };
+  // Scroll di atas video juga pindah foto, seperti di atas gambar. Jeda menahan sisa gerakan trackpad.
+  useEffect(() => {
+    const element = box.current;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const now = Date.now();
+      if (Math.abs(event.deltaY) < 4 || now - last.current < 450) return;
+      last.current = now;
+      if (event.deltaY > 0) go.current.onNext();
+      else go.current.onPrevious();
+    };
+    element?.addEventListener("wheel", onWheel, { passive: false });
+    return () => element?.removeEventListener("wheel", onWheel);
+  }, []);
+  useEffect(() => {
+    const element = video.current;
+    if (!element) return;
+    // Tidak diputar otomatis: video yang berpindah-pindah tidak ikut berbunyi, dan pengguna menekan putar sendiri.
+    element.src = assetUrl(id, "video");
+    return () => {
+      element.pause();
+      element.removeAttribute("src");
+      element.load();
+    };
+  }, [id]);
+  return (
+    <div ref={box} className="absolute inset-0">
+      <video ref={video} poster={assetUrl(id, "preview")} controls playsInline className="absolute inset-0 m-auto max-h-full max-w-full shadow-[0_6px_28px_rgba(0,0,0,0.3)]" />
+    </div>
+  );
+}
+
 const iconButton = "px-0 text-accent hover:bg-accent-soft aria-pressed:bg-accent-soft";
 
-export function PhotoViewer({ filter, view, position, months, onMove, onClose }: Props) {
+export function PhotoViewer({ filter, view, initialInfo = false, position, months, onMove, onClose }: Props) {
   const t = useTranslations();
   const locale = useLocale();
   const element = useRef<HTMLDialogElement>(null);
-  const downloadMenu = useId();
-  const moreMenu = useId();
   const { run, runAsync } = useLibraryAction();
-  const [dialog, setDialog] = useState<"album" | "purge" | "share" | null>(null);
-  const [showInfo, setShowInfo] = useState(false);
+  const [dialog, setDialog] = useState<"purge" | "share" | "trash" | null>(null);
+  const [menu, setMenu] = useState<Point | null>(null);
+  const [showInfo, setShowInfo] = useState(initialInfo);
   const [full, setFull] = useState(false);
   const [zoomMode, setZoomMode] = useState(false);
   const [zoom, setZoom] = useState(1);
@@ -148,38 +192,19 @@ export function PhotoViewer({ filter, view, position, months, onMove, onClose }:
           { label: "actions.restore", icon: RotateCcw, onClick: () => act("restore") },
           { label: "actions.purge", icon: Trash2, onClick: () => setDialog("purge") },
         ]
-      : [
-          { label: "viewer.share", icon: Share2, onClick: () => setDialog("share") },
-          {
-            label: asset.isFavorite ? "actions.unfavorite" : "actions.favorite",
-            icon: Heart,
-            pressed: asset.isFavorite,
-            className: asset.isFavorite ? "fill-fav text-fav" : "",
-            onClick: () => act(asset.isFavorite ? "unfavorite" : "favorite"),
-          },
-        ]);
-  const more =
-    asset && !trash
-      ? [
-          { label: "actions.addToAlbum", icon: Images, onClick: () => setDialog("album") },
-          asset.isArchived
-            ? { label: "actions.unarchive", icon: ArchiveRestore, onClick: () => act("unarchive") }
-            : { label: "actions.archive", icon: Archive, onClick: () => act("archive") },
-        ]
-      : [];
-  const downloads = asset && [
-    ...(asset.liveVideoId ? [{ file: "live-pair" as const, title: "viewer.dlLive", hint: "viewer.dlLiveHint" }] : []),
-    {
-      file: "original" as const,
-      title: asset.liveVideoId ? "viewer.dlPhotoOnly" : asset.kind === "video" ? "viewer.dlVideoOriginal" : "viewer.dlOriginal",
-      hint: "viewer.dlOriginalHint",
-    },
-    {
-      file: "compatible" as const,
-      title: asset.kind === "video" ? "viewer.dlCompatibleVideo" : "viewer.dlCompatible",
-      hint: "viewer.dlCompatibleHint",
-    },
-  ];
+      : // Yang disembunyikan tidak bisa dibagikan atau difavoritkan.
+        asset.isArchived
+        ? []
+        : [
+            { label: "viewer.share", icon: Share2, onClick: () => setDialog("share") },
+            {
+              label: asset.isFavorite ? "actions.unfavorite" : "actions.favorite",
+              icon: Heart,
+              pressed: asset.isFavorite,
+              className: asset.isFavorite ? "fill-fav text-fav" : "",
+              onClick: () => act(asset.isFavorite ? "unfavorite" : "favorite"),
+            },
+          ]);
 
   return (
     <dialog
@@ -196,12 +221,16 @@ export function PhotoViewer({ filter, view, position, months, onMove, onClose }:
         if (event.key === "ArrowLeft") goPrevious();
         if (event.key === "ArrowRight") goNext();
         if (view === "trash") return;
-        if (event.key.toLowerCase() === "f") act(asset?.isFavorite ? "unfavorite" : "favorite");
-        if (event.key === "Delete") act("trash");
+        if (event.key.toLowerCase() === "f" && !asset?.isArchived) act(asset?.isFavorite ? "unfavorite" : "favorite");
+        if (event.key === "Delete" && asset) setDialog("trash");
       }}
       className="fixed inset-0 m-0 size-full max-h-none max-w-none place-items-center overflow-hidden bg-transparent p-0 text-text backdrop:bg-black/60 open:grid"
     >
       <div
+        onContextMenu={(event) => {
+          event.preventDefault();
+          if (asset) setMenu({ x: event.clientX, y: event.clientY });
+        }}
         className={`relative flex flex-col overflow-hidden bg-surface ${
           full
             ? "size-full"
@@ -288,18 +317,34 @@ export function PhotoViewer({ filter, view, position, months, onMove, onClose }:
                   <Icon className={`size-6 ${"className" in style ? style.className : ""}`} aria-hidden />
                 </Button>
               ))}
-              {asset && (
-                <Button variant="ghost" className={iconButton} aria-label={t("viewer.download")} title={t("viewer.download")} popoverTarget={downloadMenu}>
+              {asset && !trash && (
+                <a
+                  href={compatibleUrl(asset.id)}
+                  download
+                  aria-label={t("viewer.download")}
+                  title={t("viewer.downloadHint")}
+                  className="grid size-11 place-items-center rounded-pill text-accent transition hover:bg-accent-soft"
+                >
                   <Download className="size-6" aria-hidden />
-                </Button>
+                </a>
               )}
               {asset && !trash && (
-                <Button variant="ghost" className={iconButton} aria-label={t("actions.trash")} title={t("actions.trash")} onClick={() => act("trash")}>
+                <Button variant="ghost" className="px-0 text-danger hover:bg-danger-soft" aria-label={t("actions.trash")} title={t("actions.trash")} onClick={() => setDialog("trash")}>
                   <Trash2 className="size-6" aria-hidden />
                 </Button>
               )}
-              {more.length > 0 && (
-                <Button variant="ghost" className={iconButton} aria-label={t("viewer.more")} title={t("viewer.more")} popoverTarget={moreMenu}>
+              {asset && (
+                <Button
+                  variant="ghost"
+                  className={iconButton}
+                  aria-label={t("viewer.more")}
+                  title={t("viewer.more")}
+                  aria-haspopup="menu"
+                  onClick={(event) => {
+                    const box = event.currentTarget.getBoundingClientRect();
+                    setMenu({ x: box.right - 256, y: box.bottom + 6 });
+                  }}
+                >
                   <Ellipsis className="size-6" aria-hidden />
                 </Button>
               )}
@@ -307,43 +352,9 @@ export function PhotoViewer({ filter, view, position, months, onMove, onClose }:
           </header>
         </div>
 
-        {asset && (
-          <div id={downloadMenu} popover="auto" className="panel fixed inset-auto top-[72px] right-6 m-0 w-72 rounded-xl p-1.5 text-text">
-            {downloads?.map(({ file, title, hint }) => (
-              <a
-                key={file}
-                href={assetUrl(asset.id, file)}
-                download
-                onClick={(event) => event.currentTarget.parentElement?.hidePopover()}
-                className="flex flex-col rounded-lg px-3 py-2 hover:bg-surface-muted"
-              >
-                <span className="text-small font-semibold">{t(title)}</span>
-                <span className="text-caption text-text-muted">{t(hint)}</span>
-              </a>
-            ))}
-          </div>
-        )}
-        {more.length > 0 && (
-          <div id={moreMenu} popover="auto" className="panel fixed inset-auto top-[72px] right-6 m-0 w-60 rounded-xl p-1.5 text-text">
-            {more.map(({ label, icon: Icon, onClick }) => (
-              <button
-                key={label}
-                type="button"
-                onClick={(event) => {
-                  event.currentTarget.parentElement?.hidePopover();
-                  onClick();
-                }}
-                className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-small font-semibold hover:bg-surface-muted"
-              >
-                <Icon className="size-5 text-accent" aria-hidden />
-                {t(label)}
-              </button>
-            ))}
-          </div>
-        )}
-
+        <div className="relative flex min-h-0 flex-1">
         <div
-          className="relative min-h-0 flex-1 overflow-hidden"
+          className="relative min-w-0 flex-1 overflow-hidden"
           onPointerMove={(event) => {
             if (event.pointerType !== "mouse") return;
             const box = event.currentTarget.getBoundingClientRect();
@@ -354,7 +365,7 @@ export function PhotoViewer({ filter, view, position, months, onMove, onClose }:
         >
           {asset?.kind === "photo" && (
             <ZoomableImage
-              key={asset.id}
+              key={`image:${asset.id}`}
               liveVideoId={asset.liveVideoId}
               src={assetUrl(asset.id, "preview")}
               placeholder={assetUrl(asset.id, "thumbnail")}
@@ -367,21 +378,13 @@ export function PhotoViewer({ filter, view, position, months, onMove, onClose }:
             />
           )}
           {asset?.kind === "video" && (
-            <video
-              key={asset.id}
-              src={assetUrl(asset.id, "video")}
-              poster={assetUrl(asset.id, "preview")}
-              controls
-              autoPlay
-              playsInline
-              className="absolute inset-0 m-auto max-h-full max-w-full"
-            />
+            <StageVideo key={`video:${asset.id}`} id={asset.id} onPrevious={goPrevious} onNext={goNext} />
           )}
 
           {previous && (
             <Button
               variant="secondary"
-              className={`absolute top-1/2 left-3 -translate-y-1/2 px-0 transition-opacity max-md:hidden ${
+              className={`absolute top-1/2 left-3 size-12 -translate-y-1/2 rounded-full p-0 transition-opacity max-md:hidden ${
                 edge === "left" ? "opacity-100" : "pointer-events-none opacity-0"
               }`}
               aria-label={t("viewer.previous")}
@@ -393,9 +396,9 @@ export function PhotoViewer({ filter, view, position, months, onMove, onClose }:
           {next && (
             <Button
               variant="secondary"
-              className={`absolute top-1/2 -translate-y-1/2 px-0 transition-opacity max-md:hidden ${
-                showInfo ? "right-[344px]" : "right-3"
-              } ${edge === "right" || (showInfo && edge) ? "opacity-100" : "pointer-events-none opacity-0"}`}
+              className={`absolute top-1/2 size-12 -translate-y-1/2 rounded-full p-0 transition-opacity max-md:hidden right-3 ${
+                edge === "right" ? "opacity-100" : "pointer-events-none opacity-0"
+              }`}
               aria-label={t("viewer.next")}
               onClick={goNext}
             >
@@ -403,7 +406,8 @@ export function PhotoViewer({ filter, view, position, months, onMove, onClose }:
             </Button>
           )}
 
-          {showInfo && asset && <InfoPanel key={asset.id} asset={asset} onChanged={onClose} />}
+        </div>
+          {showInfo && asset && <InfoPanel key={`info:${asset.id}`} asset={asset} />}
         </div>
 
         {/* Deretan foto di sekitarnya, foto yang sedang dilihat selalu di tengah. */}
@@ -440,17 +444,34 @@ export function PhotoViewer({ filter, view, position, months, onMove, onClose }:
         )}
       </div>
 
-      {asset && dialog === "album" && <AlbumPicker ids={[asset.id]} onClose={() => setDialog(null)} />}
+      {asset && menu && (
+        <AssetMenu
+          asset={asset}
+          view={view}
+          point={menu}
+          onInfo={() => setShowInfo(true)}
+          onActed={(action) => action !== "favorite" && !(action === "unfavorite" && view !== "favorites") && onClose()}
+          onClose={() => setMenu(null)}
+        />
+      )}
+      {asset && dialog === "trash" && (
+        <TrashDialog
+          count={1}
+          onSubmit={async () => {
+            await runAsync({ action: "trash", ids: [asset.id] });
+            onClose();
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
       {asset && dialog === "share" && (
-        <ShareDialog name={detail?.originalName ?? ""} target={{ assetId: asset.id }} onClose={() => setDialog(null)} />
+        <ShareDialog name={detail?.originalName ?? t("viewer.thisItem")} target={{ assetId: asset.id }} onClose={() => setDialog(null)} />
       )}
       {asset && dialog === "purge" && (
-        <ConfirmDialog
-          title={t("actions.purge")}
-          text={t("actions.purgeHint", { count: 1 })}
-          action={t("actions.purge")}
-          onSubmit={async () => {
-            await runAsync({ action: "purge", ids: [asset.id] });
+        <PurgeDialog
+          count={1}
+          onSubmit={async (password) => {
+            await runAsync({ action: "purge", ids: [asset.id], password });
             onClose();
           }}
           onClose={() => setDialog(null)}

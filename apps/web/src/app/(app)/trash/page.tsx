@@ -4,9 +4,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Library } from "@/components/nimbus/library";
+import { PasswordGate } from "@/components/nimbus/password-gate";
 import { Button } from "@/components/ui/button";
-import { ConfirmDialog } from "@/components/ui/dialogs";
-import { api } from "@/lib/api";
+import { PurgeDialog } from "@/components/ui/dialogs";
+import { sendJson } from "@/lib/api";
 import { refreshTimeline } from "@/lib/queries";
 
 export default function TrashPage() {
@@ -15,7 +16,7 @@ export default function TrashPage() {
   const [confirming, setConfirming] = useState(false);
 
   return (
-    <>
+    <PasswordGate name={t("nav.trash")}>
       <Library
         title={t("nav.trash")}
         view="trash"
@@ -29,14 +30,13 @@ export default function TrashPage() {
         <p className="text-small text-text-muted">{t("actions.trashHint")}</p>
       </Library>
       {confirming && (
-        <ConfirmDialog
-          title={t("actions.emptyTrash")}
-          text={t("actions.emptyTrashHint")}
-          action={t("actions.purge")}
-          onSubmit={() => api<void>("/library/trash", { method: "DELETE" }).then(() => refreshTimeline(client))}
+        <PurgeDialog
+          all
+          count={0}
+          onSubmit={(password) => sendJson<void>("DELETE", "/library/trash", { password }).then(() => refreshTimeline(client))}
           onClose={() => setConfirming(false)}
         />
       )}
-    </>
+    </PasswordGate>
   );
 }

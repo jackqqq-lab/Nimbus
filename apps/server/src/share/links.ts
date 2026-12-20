@@ -30,7 +30,7 @@ export async function createLink(ownerId: string, { albumId, nodeId, assetId, da
     const [asset] = await db
       .select({ name: assets.originalName })
       .from(assets)
-      .where(and(eq(assets.id, assetId), eq(assets.ownerId, ownerId)));
+      .where(and(eq(assets.id, assetId), eq(assets.ownerId, ownerId), eq(assets.isArchived, false)));
     if (!asset) throw new NotFoundException();
     const [album] = await db.insert(albums).values({ ownerId, name: `Dibagikan: ${asset.name}` }).returning({ id: albums.id });
     await db.insert(albumAssets).values({ albumId: album!.id, assetId });

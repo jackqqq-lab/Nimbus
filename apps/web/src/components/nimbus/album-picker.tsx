@@ -19,7 +19,7 @@ export function AlbumPicker({ ids, onClose }: { ids: string[]; onClose: () => vo
   const addTo = async (id: string, name: string) => {
     await postJson(`/albums/${id}/assets`, { ids });
     await refreshTimeline(client);
-    toast({ text: t("actions.doneAlbum", { name }) });
+    toast({ text: t("actions.doneAlbum", { name, kind: "success" }) });
   };
 
   if (creating) {
@@ -42,7 +42,7 @@ export function AlbumPicker({ ids, onClose }: { ids: string[]; onClose: () => vo
               type="button"
               onClick={() =>
                 addTo(id, name)
-                  .catch(() => toast({ text: t("common.failed") }))
+                  .catch(() => toast({ text: t("common.failed"), kind: "danger" }))
                   .finally(onClose)
               }
               className="flex min-h-11 w-full items-center justify-between gap-3 rounded-sm px-3 text-left text-small font-semibold hover:bg-surface-muted"

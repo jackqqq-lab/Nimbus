@@ -32,7 +32,7 @@ export function sendZip(response: Response, name: string, files: ZipFile[]): voi
 }
 
 /** File asli beserta video pasangannya. Nama dasarnya disamakan supaya Live Photo bisa dipasangkan lagi. */
-export async function originalFiles(ownerId: string, ids: string[]): Promise<ZipFile[]> {
+export async function originalFiles(ownerId: string, ids: string[], withLive = true): Promise<ZipFile[]> {
   if (ids.length === 0) return [];
   const columns = { id: assets.id, path: assets.path, name: assets.originalName, liveVideoId: assets.liveVideoId };
   const rows = await db
@@ -46,7 +46,7 @@ export async function originalFiles(ownerId: string, ids: string[]): Promise<Zip
   const used = new Set<string>();
   return rows.flatMap(({ path, name, liveVideoId }) => {
     const unique = uniqueName(name, used);
-    const video = liveVideoId && videoById.get(liveVideoId);
+    const video = withLive && liveVideoId && videoById.get(liveVideoId);
     if (!video) return [{ path, name: unique }];
     return [
       { path, name: unique },

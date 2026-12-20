@@ -11,8 +11,10 @@ import { monthQuery } from "@/lib/queries";
 import { buildLayout, type Position, runsBetween } from "@/lib/timeline-layout";
 import { DateScrubber, type DatesNav } from "./date-scrubber";
 import type { LibraryView } from "./library";
-import { PhotoTile } from "./photo-tile";
-import { PhotoViewer } from "./photo-viewer";
+import dynamic from "next/dynamic";
+import { PhotoTile, type SelectMode, type TileActions } from "./photo-tile";
+import type { Point } from "./popup-menu";
+const PhotoViewer = dynamic(() => import("./photo-viewer").then((module) => module.PhotoViewer), { ssr: false });
 import { useToast } from "./toast";
 
 const GAP = 3;
@@ -20,30 +22,37 @@ const HEADER_HEIGHT = 52;
 // Ruang untuk header yang mengambang di atas grid.
 const TOOLBAR_SPACE = 92;
 
-function columnsFor(viewportWidth: number): number {
-  if (viewportWidth >= 1280) return 7;
-  if (viewportWidth >= 1024) return 5;
-  if (viewportWidth >= 768) return 4;
-  return 3;
-}
+/** Tinggi baris yang dituju untuk ukuran thumbnail 1 sampai 5, di layar lebar. Layar sempit memakai sebagian darinya. */
+const TARGET_HEIGHT = [110, 150, 200, 260, 340];
 
-/** Makin jauh zoom-nya, makin banyak foto per baris. */
-const DENSITY: Record<Zoom, number> = { day: 1, month: 1.5, year: 2, all: 1 };
-const COMPACT_WIDTH = 100;
+/** Makin jauh zoom-nya, makin kecil fotonya. */
+const DENSITY: Record<Zoom, number> = { day: 1, month: 1.4, year: 1.9, all: 1 };
+const COMPACT_HEIGHT = 110;
+
+function targetFor(grid: number, zoom: Zoom, width: number): number {
+  const screen = Math.min(1, width / 1100);
+  return Math.max(60, (TARGET_HEIGHT[grid - 1]! * Math.max(0.55, screen)) / DENSITY[zoom]);
+}
 
 type Props = {
   days: TimelineDay[];
   filter: string;
   view: LibraryView;
   zoom: Zoom;
+  /** Ukuran thumbnail, 1 sampai 5. */
+  grid: number;
   selected: ReadonlySet<string>;
   onToggle: (id: string) => void;
+  /** Memilih hanya satu foto, mengganti pilihan sebelumnya. */
+  onOnly: (id: string) => void;
+  /** Klik kanan saat mode pilih: menu untuk seluruh pilihan. */
+  onContextMenu: (point: Point) => void;
   onAdd: (ids: string[]) => void;
   /** Bulan yang punya foto dan posisi sekarang, untuk pemilih bulan di header. */
   onDates: (nav: DatesNav | null) => void;
 };
 
-export function Timeline({ days, filter, view, zoom, selected, onToggle, onAdd, onDates }: Props) {
+export function Timeline({ days, filter, view, zoom, grid, selected, onToggle, onOnly, onContextMenu, onAdd, onDates }: Props) {
   const t = useTranslations("common");
   const locale = useLocale();
   const client = useQueryClient();
@@ -51,8 +60,9 @@ export function Timeline({ days, filter, view, zoom, selected, onToggle, onAdd, 
   /** Foto yang terakhir diklik untuk dipilih, awal dari rentang Shift+klik. */
   const anchor = useRef<Position | null>(null);
   const container = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ width: 0, columns: 3, top: 0 });
+  const [size, setSize] = useState({ width: 0, target: 200, top: 0 });
   const [open, setOpen] = useState<Position | null>(null);
+  const [openInfo, setOpenInfo] = useState(false);
 
   useLayoutEffect(() => {
     const element = container.current;
@@ -60,27 +70,29 @@ export function Timeline({ days, filter, view, zoom, selected, onToggle, onAdd, 
     const measure = () =>
       setSize({
         width: element.clientWidth,
-        columns: Math.round(columnsFor(window.innerWidth) * DENSITY[zoom]),
+        target: targetFor(grid, zoom, element.clientWidth),
         top: element.getBoundingClientRect().top + window.scrollY,
       });
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [zoom]);
+  }, [zoom, grid]);
 
-  const { rows, months } = useMemo(() => buildLayout(days, size.columns, zoom), [days, size.columns, zoom]);
-  const tileHeight = (size.width - GAP * (size.columns - 1)) / size.columns + GAP;
+  const { rows, months } = useMemo(() => buildLayout(days, size.width, size.target, GAP, zoom), [days, size.width, size.target, zoom]);
 
   const virtualizer = useWindowVirtualizer({
     count: size.width > 0 ? rows.length : 0,
-    estimateSize: (index) => (rows[index]?.type === "header" ? HEADER_HEIGHT : tileHeight),
+    estimateSize: (index) => {
+      const row = rows[index];
+      return row?.type === "tiles" ? row.height + GAP : HEADER_HEIGHT;
+    },
     overscan: 6,
     scrollMargin: size.top,
     scrollPaddingStart: TOOLBAR_SPACE,
   });
 
-  useLayoutEffect(() => virtualizer.measure(), [virtualizer, tileHeight, rows]);
+  useLayoutEffect(() => virtualizer.measure(), [virtualizer, rows]);
 
   const items = virtualizer.getVirtualItems();
   const visibleMonths = [...new Set(items.flatMap(({ index }) => {
@@ -93,17 +105,17 @@ export function Timeline({ days, filter, view, zoom, selected, onToggle, onAdd, 
   useEffect(() => {
     anchor.current = null;
   }, [days]);
-  const select = async (position: Position, id: string, extend: boolean) => {
+  const select = async (position: Position, id: string, mode: SelectMode) => {
     const from = anchor.current;
     anchor.current = position;
-    if (!extend || !from) return onToggle(id);
+    if (mode === "toggle" || !from) return onToggle(id);
     try {
       const ids = runsBetween(months, from, position).map(async ({ month, offset, count }) =>
         (await client.ensureQueryData(monthQuery(filter, month))).slice(offset, offset + count).map((asset) => asset.id),
       );
       onAdd((await Promise.all(ids)).flat());
     } catch {
-      toast({ text: t("failed") });
+      toast({ text: t("failed"), kind: "danger" });
     }
   };
 
@@ -117,14 +129,14 @@ export function Timeline({ days, filter, view, zoom, selected, onToggle, onAdd, 
     let y = 0;
     const tops = rows.map((row) => {
       const top = y;
-      y += row.type === "header" ? HEADER_HEIGHT : tileHeight;
+      y += row.type === "header" ? HEADER_HEIGHT : row.height + GAP;
       return top;
     });
     return months.map(({ month, firstRow }) => ({
       month,
       at: Math.min(1, Math.max(0, (size.top + (tops[firstRow] ?? 0) - TOOLBAR_SPACE) / maxScroll)),
     }));
-  }, [rows, months, tileHeight, size.top, maxScroll]);
+  }, [rows, months, size.top, maxScroll]);
 
   const hasMonths = months.length > 1;
   useEffect(() => {
@@ -133,11 +145,22 @@ export function Timeline({ days, filter, view, zoom, selected, onToggle, onAdd, 
   useEffect(() => () => onDates(null), [onDates]);
 
   // Tombol kembali di HP menutup viewer, bukan keluar dari halaman.
-  const openAt = (position: Position) => {
+  const openAt = (position: Position, info = false) => {
+    setOpenInfo(info);
     window.history.pushState(null, "", window.location.href);
     setOpen(position);
   };
   const close = useCallback(() => window.history.back(), []);
+  // Tile dibuat dengan `memo`, jadi pengendali terbaru diberikan lewat ref yang tetap.
+  const tileActions = useRef<TileActions>({ select: () => {}, open: () => {}, selectionMenu: () => {} });
+  tileActions.current = {
+    select: (position, id, mode) => void select(position, id, mode),
+    open: openAt,
+    selectionMenu: (id, point) => {
+      if (!selected.has(id)) onToggle(id);
+      onContextMenu(point);
+    },
+  };
   useEffect(() => {
     const onPopState = () => setOpen(null);
     window.addEventListener("popstate", onPopState);
@@ -164,29 +187,29 @@ export function Timeline({ days, filter, view, zoom, selected, onToggle, onAdd, 
             );
           }
           return (
-            <div
-              key={item.key}
-              style={{ ...style, gap: GAP, gridTemplateColumns: `repeat(${size.columns}, 1fr)` }}
-              className="absolute inset-x-0 top-0 grid content-start"
-            >
-              {row.runs.flatMap((run) =>
-                Array.from({ length: run.count }, (_, n) => {
-                  const position = { month: run.month, offset: run.offset + n };
+            <div key={item.key} style={{ ...style, gap: GAP }} className="absolute inset-x-0 top-0 flex content-start">
+              {row.runs
+                .flatMap((run) => Array.from({ length: run.count }, (_, n) => ({ month: run.month, offset: run.offset + n })))
+                .map((position, index) => {
                   const asset = assetAt(position.month, position.offset);
                   return (
-                    <PhotoTile
-                      key={asset?.id ?? `${position.month}:${position.offset}`}
-                      asset={asset}
-                      selected={asset !== undefined && selected.has(asset.id)}
-                      selecting={selected.size > 0}
-                      compact={tileHeight < COMPACT_WIDTH}
-                      canLike={view !== "trash"}
-                      onSelect={(extend) => asset && void select(position, asset.id, extend)}
-                      onOpen={() => openAt(position)}
-                    />
+                    <div
+                      key={`${position.month}:${position.offset}`}
+                      style={{ width: (row.ratios[index] ?? 1) * row.height, height: row.height }}
+                      className="min-w-0 shrink"
+                    >
+                      <PhotoTile
+                        asset={asset}
+                        selected={asset !== undefined && selected.has(asset.id)}
+                        selecting={selected.size > 0}
+                        compact={row.height < COMPACT_HEIGHT}
+                        view={view}
+                        position={position}
+                        actions={tileActions}
+                      />
+                    </div>
                   );
-                }),
-              )}
+                })}
             </div>
           );
         })}
@@ -201,7 +224,7 @@ export function Timeline({ days, filter, view, zoom, selected, onToggle, onAdd, 
         />
       )}
       {open && (
-        <PhotoViewer filter={filter} view={view} position={open} months={months} onMove={setOpen} onClose={close} />
+        <PhotoViewer filter={filter} view={view} position={open} initialInfo={openInfo} months={months} onMove={setOpen} onClose={close} />
       )}
     </>
   );

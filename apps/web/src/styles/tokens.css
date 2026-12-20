@@ -12,7 +12,7 @@
   --color-accent-fg: var(--accent-fg);
   --color-accent-soft: var(--accent-soft);
   --color-accent-text: var(--accent-text);
-  --color-live: #f59e0b;
+  --color-live: #4da3ff;
   --color-fav: var(--fav);
   --color-fav-soft: var(--fav-soft);
   --color-fav-text: var(--fav-text);
@@ -29,6 +29,9 @@
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-success-text: var(--success-text);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-text: var(--warning-text);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-danger-text: var(--danger-text);
@@ -94,6 +97,12 @@
   --success: #188038;
   --success-soft: #ceead6;
   --success-text: #0d652d;
+  --warning: #f29900;
+  --warning-soft: #fef0c7;
+  --warning-text: #7a4a00;
+  --warning: #f9ab00;
+  --warning-soft: #3d2f00;
+  --warning-text: #fdd663;
   --danger: #d93025;
   --danger-soft: #fad2cf;
   --danger-text: #a50e0e;
@@ -208,4 +217,16 @@
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* Bilah proses yang belum diketahui sisanya. */
+@keyframes slide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}
+
+/* Hitung mundur pemberitahuan. */
+@keyframes drain {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
 }

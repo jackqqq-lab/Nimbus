@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Inject, Post, Req, Res } from "@nestjs/common";
 import type { AuthState, User } from "@nimbus/shared";
 import type { Request, Response } from "express";
-import { Public, readSessionToken, SESSION_COOKIE } from "./auth.guard.js";
+import { CurrentUser, Public, readSessionToken, SESSION_COOKIE } from "./auth.guard.js";
 import { AuthService, SESSION_DAYS } from "./auth.service.js";
 
 const COOKIE_OPTIONS = { httpOnly: true, secure: true, sameSite: "lax", path: "/" } as const;
@@ -46,6 +46,13 @@ export class AuthController {
     const user = await this.auth.login(email, password);
     await this.startSession(user, response);
     return user;
+  }
+
+  @HttpCode(204)
+  @Post("verify")
+  verify(@CurrentUser() user: User, @Body("password") password: unknown): Promise<void> {
+    if (typeof password !== "string" || password.length > 1024) throw new BadRequestException("Password wajib diisi");
+    return this.auth.confirmPassword(user.id, password);
   }
 
   @HttpCode(204)

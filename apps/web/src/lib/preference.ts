@@ -37,3 +37,7 @@ export const kindFilter = preference("kind", KINDS);
 export const ZOOMS = ["day", "month", "year", "all"] as const;
 export type Zoom = (typeof ZOOMS)[number];
 export const timelineZoom = preference("zoom", ZOOMS);
+
+/** Ukuran thumbnail di Library, 1 terkecil sampai 5 terbesar. */
+export const GRID_SIZES = ["3", "1", "2", "4", "5"] as const;
+export const gridSize = preference("grid-size", GRID_SIZES);

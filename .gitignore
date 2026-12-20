@@ -20,3 +20,6 @@ next-env.d.ts
 
 # Library foto, thumbnail, dan file sementara Nimbus
 /data/
+
+# Status dan log CLI nimbus
+.nimbus/

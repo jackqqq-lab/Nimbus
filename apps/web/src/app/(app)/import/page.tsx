@@ -6,6 +6,8 @@ import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import type { IcloudState, ImportRun, Storage } from "@nimbus/shared";
 import { PathPicker } from "@/components/nimbus/path-picker";
 import { Page } from "@/components/nimbus/shell";
+import { CardSkeleton, Loading, Skeleton } from "@/components/ui/status";
+import { ConfirmDialog } from "@/components/ui/dialogs";
 import { useToast } from "@/components/nimbus/toast";
 import { Button } from "@/components/ui/button";
 import { Checkbox, ErrorText, Field, Input } from "@/components/ui/field";
@@ -15,15 +17,16 @@ import { icloudQuery, importsQuery, refreshTimeline, statusQuery, storageQuery }
 
 export default function ImportPage() {
   const t = useTranslations("nav");
+  const common = useTranslations("common");
   const icloud = useQuery(icloudQuery).data;
   const storage = useQuery(storageQuery).data;
   return (
     <Page title={t("import")}>
       <div className="grid items-start gap-4 pt-2 xl:grid-cols-2">
-        {icloud && <Icloud state={icloud} />}
+        {icloud ? <Icloud state={icloud} /> : <Loading label={common("loading")}><CardSkeleton lines={4} /></Loading>}
         <FolderImport watchFolder={icloud?.watchFolder} />
         <Runs />
-        {storage && <StorageMeter storage={storage} />}
+        {storage ? <StorageMeter storage={storage} /> : <Loading label={common("loading")}><CardSkeleton lines={2} /></Loading>}
       </div>
     </Page>
   );
@@ -105,7 +108,7 @@ function Icloud({ state }: { state: IcloudState }) {
             <Button
               onClick={() =>
                 navigator.clipboard.writeText(loginCommand).then(
-                  () => toast({ text: t("copied") }),
+                  () => toast({ text: t("copied"), kind: "success" }),
                   () => {},
                 )
               }
@@ -158,6 +161,7 @@ function FolderImport({ watchFolder }: { watchFolder: string | undefined }) {
 function Runs() {
   const t = useTranslations("import");
   const photos = useTranslations("photos");
+  const common = useTranslations("common");
   const locale = useLocale();
   const client = useQueryClient();
   const toast = useToast();
@@ -165,10 +169,11 @@ function Runs() {
   const hourly = useQuery(icloudQuery).data?.enabled;
   const cancel = useMutation({
     mutationFn: (run: ImportRun) => postJson<void>(`/imports/${run.id}/cancel`, {}),
-    onSuccess: (_, run) => toast({ text: t(run.source === "icloud" && hourly ? "cancelHourly" : "cancelDone") }),
+    onSuccess: (_, run) => toast(run.source === "icloud" && hourly ? { text: t("cancelHourly"), kind: "warning" } : { text: t("cancelDone"), kind: "success" }),
     onSettled: () => client.invalidateQueries({ queryKey: importsQuery.queryKey }),
   });
   const processing = useQuery(statusQuery).data?.processing;
+  const [asking, setAsking] = useState<ImportRun | null>(null);
 
   const imported = runs?.reduce((sum, run) => sum + run.created, 0);
   useEffect(() => {
@@ -184,6 +189,16 @@ function Runs() {
           {photos("processing", { count: processing })}
         </p>
       ) : null}
+      {!runs && (
+        <Loading label={common("loading")} className="flex flex-col gap-3">
+          {[0, 1, 2].map((index) => (
+            <div key={index} className="flex flex-col gap-2">
+              <Skeleton className="h-4 w-3/4" />
+              <Skeleton className="h-3 w-1/2" />
+            </div>
+          ))}
+        </Loading>
+      )}
       {runs?.length === 0 && <p className="text-small text-text-muted">{t("noRuns")}</p>}
       <ul className="flex max-h-96 flex-col divide-y divide-border overflow-y-auto pr-3">
         {runs?.map((run) => (
@@ -198,13 +213,22 @@ function Runs() {
             {run.error && <p className="text-danger-text">{run.error}</p>}
             <p className="text-caption text-text-muted tabular-nums">{formatInstant(locale, run.createdAt)}</p>
             {(run.status === "queued" || run.status === "running") && (
-              <Button className="self-start" disabled={cancel.isPending} onClick={() => cancel.mutate(run)}>
+              <Button variant="danger" className="self-start" disabled={cancel.isPending} onClick={() => setAsking(run)}>
                 {t("cancel")}
               </Button>
             )}
           </li>
         ))}
       </ul>
+      {asking && (
+        <ConfirmDialog
+          title={t("cancelTitle")}
+          text={t("cancelHint")}
+          action={t("cancel")}
+          onSubmit={() => cancel.mutateAsync(asking)}
+          onClose={() => setAsking(null)}
+        />
+      )}
     </Card>
   );
 }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { assetUrl } from "@/lib/api";
 
 type Props = {
@@ -11,11 +11,22 @@ type Props = {
 /** Video Live Photo tanpa suara di atas fotonya. Baru terlihat setelah benar-benar mulai main. */
 export function LiveVideo({ videoId, fit, onEnded, onProgress }: Props) {
   const [visible, setVisible] = useState(false);
+  const video = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const element = video.current;
+    if (!element) return;
+    element.src = assetUrl(videoId, "video");
+    element.play().catch(() => {});
+    return () => {
+      element.pause();
+      element.removeAttribute("src");
+      element.load();
+    };
+  }, [videoId]);
   return (
     <video
-      src={assetUrl(videoId, "video")}
+      ref={video}
       muted
-      autoPlay
       playsInline
       aria-hidden="true"
       onPlaying={() => setVisible(true)}

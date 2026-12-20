@@ -86,7 +86,10 @@ export function ZoomableImage({ src, placeholder, alt, liveVideoId, zoomMode, zo
     if (!zoomMode) setView(RESET);
   }, [zoomMode]);
   // Penggeser di bilah atas menentukan zoom, dan sebaliknya zoom dari scroll dilaporkan ke penggeser.
+  const reported = useRef(1);
   useEffect(() => {
+    // Nilai yang baru kita laporkan sendiri kembali lewat penggeser: abaikan, kalau tidak scroll cepat meloncat ke nilai lama.
+    if (Math.abs(reported.current - zoom) < 0.01) return;
     setView((current) =>
       Math.abs(current.scale - zoom) < 0.01
         ? current
@@ -94,7 +97,10 @@ export function ZoomableImage({ src, placeholder, alt, liveVideoId, zoomMode, zo
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [zoom]);
-  useEffect(() => onZoom(view.scale), [view.scale, onZoom]);
+  useEffect(() => {
+    reported.current = view.scale;
+    onZoom(view.scale);
+  }, [view.scale, onZoom]);
   useEffect(() => {
     const element = area.current;
     const listener = (event: WheelEvent) => onWheel.current?.(event);
@@ -160,12 +166,11 @@ export function ZoomableImage({ src, placeholder, alt, liveVideoId, zoomMode, zo
           style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
         >
           <img
-            src={placeholder}
-            alt=""
+            src={src}
+            alt={alt}
             draggable={false}
-            className="absolute inset-0 m-auto max-h-full max-w-full opacity-40 blur-xl"
+            className="absolute inset-0 m-auto max-h-full max-w-full object-contain shadow-[0_6px_28px_rgba(0,0,0,0.3)]"
           />
-          <img src={src} alt={alt} draggable={false} className="absolute inset-0 size-full object-contain" />
           {liveVideoId && live.playing && (
             <LiveVideo videoId={liveVideoId} fit="contain" onEnded={live.stop} onProgress={setProgress} />
           )}

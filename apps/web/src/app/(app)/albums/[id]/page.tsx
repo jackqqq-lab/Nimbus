@@ -1,14 +1,16 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Link2, Pencil, Trash2 } from "lucide-react";
+import { Download, Link2, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
+import { AlbumDownloadDialog } from "@/components/nimbus/album-download";
+import { EditableName } from "@/components/nimbus/inline-name";
 import { Library } from "@/components/nimbus/library";
 import { ShareDialog } from "@/components/nimbus/share-dialog";
 import { Button } from "@/components/ui/button";
-import { ConfirmDialog, NameDialog } from "@/components/ui/dialogs";
+import { AskDialog, ConfirmDialog } from "@/components/ui/dialogs";
 import { sendJson } from "@/lib/api";
 import { albumsQuery } from "@/lib/queries";
 
@@ -18,7 +20,9 @@ export default function AlbumPage() {
   const client = useQueryClient();
   const { id } = useParams<{ id: string }>();
   const album = useQuery(albumsQuery).data?.find((item) => item.id === id);
-  const [dialog, setDialog] = useState<"rename" | "remove" | "share" | null>(null);
+  const [dialog, setDialog] = useState<"remove" | "share" | "download" | null>(null);
+  const [renaming, setRenaming] = useState(false);
+  const [newName, setNewName] = useState<string | null>(null);
 
   const name = album?.name ?? "";
   const refresh = () => client.invalidateQueries({ queryKey: albumsQuery.queryKey });
@@ -27,8 +31,15 @@ export default function AlbumPage() {
   return (
     <>
       <Library
-        title={name}
-        view="all"
+        title={
+          album ? (
+            <EditableName value={name} label={t("albums.rename")} editing={renaming} onEditing={setRenaming} onCommit={setNewName} />
+          ) : (
+            ""
+          )
+        }
+        back={{ href: "/albums", label: t("albums.back") }}
+        view="library"
         albumId={id}
         empty={t("empty.album")}
         actions={
@@ -36,16 +47,7 @@ export default function AlbumPage() {
             <div className="flex items-center">
               <Button
                 variant="ghost"
-                className="px-0"
-                aria-label={t("albums.rename")}
-                title={t("albums.rename")}
-                onClick={() => setDialog("rename")}
-              >
-                <Pencil className="size-5" aria-hidden />
-              </Button>
-              <Button
-                variant="ghost"
-                className="px-0"
+                className="px-0 text-danger-text"
                 aria-label={t("albums.remove")}
                 title={t("albums.remove")}
                 onClick={() => setDialog("remove")}
@@ -53,15 +55,15 @@ export default function AlbumPage() {
                 <Trash2 className="size-5" aria-hidden />
               </Button>
               {album.count > 0 && (
-                <a
-                  href={`/api/albums/${id}/zip`}
-                  download
-                  aria-label={t("actions.download")}
-                  title={t("actions.download")}
-                  className="grid size-11 place-items-center rounded-pill hover:bg-surface-muted"
+                <Button
+                  variant="ghost"
+                  className="px-0"
+                  aria-label={t("albums.download")}
+                  title={t("albums.download")}
+                  onClick={() => setDialog("download")}
                 >
                   <Download className="size-5" aria-hidden />
-                </a>
+                </Button>
               )}
               <Button
                 variant="soft"
@@ -76,14 +78,13 @@ export default function AlbumPage() {
           )
         }
       />
-      {dialog === "rename" && (
-        <NameDialog
+      {newName && (
+        <AskDialog
           title={t("albums.rename")}
-          label={t("albums.name")}
+          text={t("common.renameConfirm", { from: name, to: newName })}
           action={t("common.save")}
-          initial={name}
-          onSubmit={(next) => sendJson("PATCH", `/albums/${id}`, { name: next }).then(refresh)}
-          onClose={close}
+          onSubmit={() => sendJson("PATCH", `/albums/${id}`, { name: newName }).then(refresh)}
+          onClose={() => setNewName(null)}
         />
       )}
       {dialog === "remove" && (
@@ -99,6 +100,7 @@ export default function AlbumPage() {
           onClose={close}
         />
       )}
+      {dialog === "download" && <AlbumDownloadDialog id={id} onClose={close} />}
       {dialog === "share" && <ShareDialog name={name} target={{ albumId: id }} onClose={close} />}
     </>
   );

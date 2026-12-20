@@ -56,6 +56,20 @@ export class AuthService {
     return { id: user.id, email: user.email };
   }
 
+  /** Memastikan password milik pemilik akun yang sedang masuk, untuk halaman dan aksi yang dikunci. */
+  async confirmPassword(userId: string, password: string): Promise<void> {
+    if (Date.now() < this.lockedUntil) throw new HttpException("Terlalu banyak percobaan", 429);
+    const [user] = await db.select({ hash: users.passwordHash }).from(users).where(eq(users.id, userId));
+    if (!user || !(await verifyPassword(password, user.hash))) {
+      if (++this.failures >= MAX_FAILURES) {
+        this.failures = 0;
+        this.lockedUntil = Date.now() + LOCK_MS;
+      }
+      throw new HttpException("Password salah", 401);
+    }
+    this.failures = 0;
+  }
+
   async createSession(userId: string): Promise<string> {
     await db.delete(sessions).where(lt(sessions.expiresAt, new Date()));
 

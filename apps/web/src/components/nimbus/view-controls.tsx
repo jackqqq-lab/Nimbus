@@ -3,8 +3,7 @@
 import { Check, Image as ImageIcon, SlidersHorizontal, Video } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
-import { Segmented } from "@/components/ui/segmented";
-import { KINDS, type Kind, kindFilter, timelineZoom, type Zoom, ZOOMS } from "@/lib/preference";
+import { gridSize, KINDS, type Kind, kindFilter, timelineZoom, type Zoom, ZOOMS } from "@/lib/preference";
 import type { DatesNav } from "./date-scrubber";
 import { LiveIcon } from "./live-icon";
 import { MonthPicker } from "./month-picker";
@@ -20,6 +19,7 @@ type Props = { kind: Kind; zoom: Zoom; showZoom: boolean; dates: DatesNav | null
  */
 export function ViewControls({ kind, zoom, showZoom, dates, filter }: Props) {
   const t = useTranslations("photos");
+  const grid = gridSize.use();
   const icons = {
     all: null,
     photo: <ImageIcon className="size-4" aria-hidden />,
@@ -32,11 +32,6 @@ export function ViewControls({ kind, zoom, showZoom, dates, filter }: Props) {
   return (
     <>
       {dates && <MonthPicker nav={dates} filter={filter} />}
-      {showZoom && (
-        <div className="hidden md:block">
-          <Segmented label={t("zoom")} value={zoom} options={zooms} onChange={timelineZoom.set} />
-        </div>
-      )}
       <button
         type="button"
         popoverTarget={MENU}
@@ -52,13 +47,32 @@ export function ViewControls({ kind, zoom, showZoom, dates, filter }: Props) {
         popover="auto"
         role="dialog"
         aria-label={t("filter")}
-        className="panel fixed inset-auto top-24 right-3 m-0 w-[min(15rem,calc(100vw-24px))] rounded-xl p-1.5 text-text"
+        className="panel fixed inset-auto top-24 right-3 m-0 w-[min(16rem,calc(100vw-24px))] rounded-xl p-1.5 text-text"
       >
         <Options label={t("kind")} value={kind} options={kinds} onChange={kindFilter.set} />
         {showZoom && (
-          <div className="md:hidden">
+          <>
+            <div className="my-1 border-t border-border" />
             <Options label={t("zoom")} value={zoom} options={zooms} onChange={timelineZoom.set} />
-          </div>
+            <div className="my-1 border-t border-border" />
+            <div className="px-3 pt-2 pb-3">
+              <h2 className="pb-2 text-caption font-semibold text-text-muted">{t("gridSize")}</h2>
+              <div className="flex items-center gap-2">
+                <span className="text-small text-text-muted" aria-hidden>−</span>
+                <input
+                  type="range"
+                  min={1}
+                  max={5}
+                  step={1}
+                  value={grid}
+                  onChange={(event) => gridSize.set(event.target.value as "1")}
+                  aria-label={t("gridSize")}
+                  className="h-1 flex-1 cursor-pointer accent-accent"
+                />
+                <span className="text-small text-text-muted" aria-hidden>+</span>
+              </div>
+            </div>
+          </>
         )}
       </div>
     </>

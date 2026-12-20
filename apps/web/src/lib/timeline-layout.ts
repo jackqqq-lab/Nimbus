@@ -9,8 +9,8 @@ export type Run = Position & { count: number };
 
 export type Row =
   | { type: "header"; day: string; month: string }
-  /** Satu baris bisa melewati batas bulan, karena itu isinya beberapa deretan. */
-  | { type: "tiles"; month: string; runs: Run[]; count: number };
+  /** Satu baris bisa melewati batas bulan, karena itu isinya beberapa deretan. `ratios`: lebar per tinggi tiap foto. */
+  | { type: "tiles"; month: string; runs: Run[]; count: number; ratios: number[]; height: number; closed: boolean };
 
 export type MonthInfo = { month: string; count: number; firstRow: number };
 
@@ -18,40 +18,58 @@ export type MonthInfo = { month: string; count: number; firstRow: number };
 const GROUP_LENGTH: Record<Zoom, number> = { day: 10, month: 7, year: 4, all: 0 };
 
 /**
- * Menyusun seluruh baris timeline hanya dari jumlah foto per hari.
- * Tinggi halaman langsung tepat, sedangkan isi tiap bulan dimuat saat terlihat.
+ * Menyusun seluruh baris timeline hanya dari rasio foto per hari, seperti Google Foto: tiap foto selebar rasio
+ * aslinya, dan baris yang penuh diskalakan sampai tepat selebar halaman. Baris terakhir tiap kelompok tetap
+ * setinggi `target`. Tinggi halaman langsung tepat, sedangkan isi tiap bulan dimuat saat terlihat.
  */
-export function buildLayout(days: TimelineDay[], columns: number, zoom: Zoom): { rows: Row[]; months: MonthInfo[] } {
+export function buildLayout(
+  days: TimelineDay[],
+  width: number,
+  target: number,
+  gap: number,
+  zoom: Zoom,
+): { rows: Row[]; months: MonthInfo[] } {
   const rows: Row[] = [];
   const months: MonthInfo[] = [];
   let group: string | undefined;
 
-  for (const { day, count } of days) {
+  for (const { day, count, ratios } of days) {
     const month = day.slice(0, 7);
     const nextGroup = day.slice(0, GROUP_LENGTH[zoom]);
     const startsGroup = nextGroup !== group;
     group = nextGroup;
-    if (startsGroup && zoom !== "all") rows.push({ type: "header", day, month });
+    if (startsGroup && zoom !== "all") {
+      const last = rows.at(-1);
+      if (last?.type === "tiles") last.closed = true;
+      rows.push({ type: "header", day, month });
+    }
 
     let info = months.at(-1);
     if (info?.month !== month) {
       const last = rows.at(-1);
-      const joinsLast = last?.type === "header" || (last !== undefined && last.count < columns);
+      const joinsLast = last?.type === "header" || (last?.type === "tiles" && !last.closed);
       info = { month, count: 0, firstRow: joinsLast ? rows.length - 1 : rows.length };
       months.push(info);
     }
 
-    for (let left = count; left > 0; ) {
+    for (let n = 0; n < count; n++) {
       let row = rows.at(-1);
-      if (row?.type !== "tiles" || row.count === columns) {
-        row = { type: "tiles", month, runs: [], count: 0 };
+      if (row?.type !== "tiles" || row.closed) {
+        row = { type: "tiles", month, runs: [], count: 0, ratios: [], height: target, closed: false };
         rows.push(row);
       }
-      const taken = Math.min(left, columns - row.count);
-      row.runs.push({ month, offset: info.count, count: taken });
-      row.count += taken;
-      info.count += taken;
-      left -= taken;
+      const last = row.runs.at(-1);
+      if (last && last.month === month && last.offset + last.count === info.count) last.count++;
+      else row.runs.push({ month, offset: info.count, count: 1 });
+      row.count++;
+      info.count++;
+      row.ratios.push(ratios?.[n] || 1);
+
+      const sum = row.ratios.reduce((total, ratio) => total + ratio, 0);
+      if (sum * target + gap * (row.count - 1) >= width) {
+        row.closed = true;
+        row.height = (width - gap * (row.count - 1)) / sum;
+      }
     }
   }
   return { rows, months };

@@ -8,7 +8,8 @@ export type User = { id: string; email: string };
 export type AuthState = { user: User | null; needsSetup: boolean };
 
 /** Satu hari di timeline. `day` berformat YYYY-MM-DD. */
-export type TimelineDay = { day: string; count: number };
+/** `ratios`: lebar dibagi tinggi tiap foto hari itu, dalam urutan yang sama dengan isi bulannya. */
+export type TimelineDay = { day: string; count: number; ratios: number[] };
 
 export type TimelineAsset = {
   id: string;

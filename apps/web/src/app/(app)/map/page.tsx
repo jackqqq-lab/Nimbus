@@ -2,11 +2,12 @@
 
 import "leaflet/dist/leaflet.css";
 import { useQuery } from "@tanstack/react-query";
+import { MapPin } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import type { MapPoint } from "@nimbus/shared";
-import { EmptyState } from "@/components/ui/status";
+import { EmptyState, Loading, Skeleton } from "@/components/ui/status";
 import { Page } from "@/components/nimbus/shell";
 import { assetUrl } from "@/lib/api";
 import { mapQuery } from "@/lib/queries";
@@ -19,10 +20,24 @@ const MARGIN = 0.0001;
 export default function MapPage() {
   const t = useTranslations("map");
   const nav = useTranslations("nav");
+  const emptyTitle = useTranslations("empty.titles")("map");
   const { data } = useQuery(mapQuery);
+  const loading = useTranslations("common")("loading");
   return (
     <Page title={nav("map")} meta={data && t("count", { count: data.length })}>
-      {data?.length === 0 && <EmptyState>{t("empty")}</EmptyState>}
+      {data?.length === 0 && (
+        <EmptyState icon={MapPin} title={emptyTitle}>
+          {t("empty")}
+        </EmptyState>
+      )}
+      {!data && (
+        <Loading
+          label={loading}
+          className="fixed top-23 right-3 bottom-[calc(84px+env(safe-area-inset-bottom))] left-3 md:bottom-3 md:left-24 lg:left-65"
+        >
+          <Skeleton className="size-full rounded-xl" />
+        </Loading>
+      )}
       {data && data.length > 0 && <PhotoMap points={data} />}
     </Page>
   );
@@ -106,7 +121,7 @@ function PhotoMap({ points }: { points: MapPoint[] }) {
   return (
     <div
       ref={container}
-      className="isolate h-[calc(100dvh-184px)] overflow-hidden rounded-lg border border-border md:h-[calc(100dvh-104px)]"
+      className="isolate fixed top-23 right-3 bottom-[calc(84px+env(safe-area-inset-bottom))] left-3 overflow-hidden rounded-xl border border-border shadow-float md:bottom-3 md:left-24 lg:left-65"
     />
   );
 }

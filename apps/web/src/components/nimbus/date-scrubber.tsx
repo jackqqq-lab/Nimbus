@@ -22,6 +22,8 @@ type Props = {
 
 /** Tahun yang terlalu dekat dengan label sebelumnya tidak diberi tulisan, supaya tidak bertumpuk. */
 const MIN_LABEL_GAP = 0.045;
+/** Jarak minimal antar garis bulan, sekitar 4 px di layar biasa. */
+const MIN_TICK_GAP = 0.006;
 
 /**
  * Penggaris gulir di tepi kanan, mengikuti Google Foto: garis pendek untuk tiap bulan, garis panjang dan angka
@@ -52,7 +54,6 @@ export function DateScrubber({ marks, active, progress, onSeek }: Props) {
   const years = marks.filter((mark, i) => mark.month.slice(0, 4) !== marks[i - 1]?.month.slice(0, 4));
   const labelled = years.reduce<Mark[]>((kept, mark) => (mark.at - (kept.at(-1)?.at ?? -1) >= MIN_LABEL_GAP ? [...kept, mark] : kept), []);
   const yearStarts = new Set(years.map((mark) => mark.month));
-  const labelledMonths = new Set(labelled.map((mark) => mark.month));
 
   const fractionOf = (event: PointerEvent) => {
     const box = track.current?.getBoundingClientRect();
@@ -96,41 +97,50 @@ export function DateScrubber({ marks, active, progress, onSeek }: Props) {
       onKeyDown={onKey}
       data-on={awake ? "" : undefined}
       data-hover={on ? "" : undefined}
-      className="group fixed top-24 right-0 bottom-28 z-10 hidden w-16 cursor-pointer touch-none outline-none select-none md:block"
+      className="group fixed top-24 right-1 bottom-28 z-10 hidden w-14 cursor-pointer touch-none outline-none select-none md:block"
     >
       <div className="absolute inset-0 group-focus-visible:outline-2 group-focus-visible:outline-accent">
-        {/* Rel tipis, dengan tanda bulan dan tahun menempel di sisi kirinya. */}
-        <span aria-hidden className="absolute inset-y-0 right-2 w-px rounded-pill bg-border" />
-        <div className="absolute inset-0 opacity-70 transition-opacity group-data-[hover]:opacity-100 group-data-[on]:opacity-100">
-          {marks.map(({ month, at }) => {
+        {/* Garis tipis tiap bulan dan garis panjang tiap tahun. Angka tahun ada di kolom sendiri di kiri garis, jadi tidak tertutup jarum. */}
+        <div className="pointer-events-none absolute inset-y-0 right-1 w-4 opacity-70 transition-opacity duration-300 group-data-[hover]:opacity-100 group-data-[on]:opacity-100">
+          {marks.map(({ month, at }, index) => {
             const year = yearStarts.has(month);
+            // Bulan yang terlalu rapat dengan garis sebelumnya dilewati supaya tidak menjadi blok.
+            if (!year && at - (marks[index - 1]?.at ?? -1) < MIN_TICK_GAP) return null;
             return (
               <span
                 key={month}
-                className={`absolute right-[9px] h-px rounded-pill ${year ? "w-3.5 bg-text-muted" : "w-1.5 bg-text-muted/50"}`}
+                className={`absolute right-0 -translate-y-1/2 rounded-pill ${year ? "h-px w-4 bg-text" : "h-px w-2 bg-text-muted"}`}
                 style={{ top: `${at * 100}%` }}
-              >
-                {labelledMonths.has(month) && (
-                  <span className="absolute right-full mr-2 -translate-y-1/2 text-caption font-bold text-text tabular-nums">
-                    {month.slice(0, 4)}
-                  </span>
-                )}
-              </span>
+              />
             );
           })}
         </div>
-        {/* Garis aktif: posisi gulir sekarang. Selalu terlihat. Kapsul bulannya hilang setelah beberapa detik. */}
-        <div className="pointer-events-none absolute right-0 h-[3px] w-6 -translate-y-1/2 rounded-pill bg-accent shadow-[0_0_0_2px_var(--surface)]" style={{ top: `${progress * 100}%` }}>
+        <div className="pointer-events-none absolute inset-y-0 right-6 w-8">
+          {labelled.map(({ month, at }) => (
+            <span
+              key={month}
+              className="absolute right-0 -translate-y-1/2 text-[11px] leading-none font-bold text-text tabular-nums"
+              style={{ top: `${at * 100}%` }}
+            >
+              {month.slice(0, 4)}
+            </span>
+          ))}
+        </div>
+        {/* Garis aktif: posisi gulir sekarang. Selalu terlihat, hanya di kolom garis. */}
+        <div
+          className="pointer-events-none absolute right-1 h-[3px] w-4 -translate-y-1/2 rounded-pill bg-accent"
+          style={{ top: `${progress * 100}%` }}
+        >
           {!on && (
-            <span className="panel absolute right-9 flex min-h-9 -translate-y-1/2 items-center rounded-pill px-3 text-small font-semibold whitespace-nowrap tabular-nums opacity-0 transition-opacity duration-300 group-data-[on]:opacity-100" style={{ top: "50%" }}>
+            <span className="panel absolute right-[calc(100%+40px)] flex min-h-9 -translate-y-[calc(50%-1.5px)] items-center rounded-pill px-3 text-small font-semibold whitespace-nowrap tabular-nums opacity-0 transition-opacity duration-300 group-data-[on]:opacity-100" style={{ top: "50%" }}>
               {label(active ?? shown)}
             </span>
           )}
         </div>
         {/* Garis hover: tempat kursor berada, dengan kapsul bulan di sampingnya. */}
         {pointer !== null && (
-          <div className="pointer-events-none absolute right-0 h-px w-6 bg-text" style={{ top: `${pointer * 100}%` }}>
-            <span className="panel absolute right-9 flex min-h-9 -translate-y-1/2 items-center rounded-pill px-3 text-small font-semibold whitespace-nowrap tabular-nums">
+          <div className="pointer-events-none absolute right-1 h-[2px] w-4 -translate-y-1/2 rounded-pill bg-text" style={{ top: `${pointer * 100}%` }}>
+            <span className="panel absolute right-[calc(100%+40px)] flex min-h-9 -translate-y-[calc(50%-1px)] items-center rounded-pill px-3 text-small font-semibold whitespace-nowrap tabular-nums" style={{ top: "50%" }}>
               {label(shown)}
             </span>
           </div>

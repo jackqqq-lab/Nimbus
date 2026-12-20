@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   NotFoundException,
@@ -90,6 +91,19 @@ export class PeopleController {
     });
   }
 
+  /** Semua wajah orang ini dipindah ke orang lain, lalu orang ini dihapus. Nama yang dipakai tetap milik tujuan. */
+  @HttpCode(204)
+  @Post(":id/merge")
+  async merge(@CurrentUser() user: User, @Param("id", ParseUUIDPipe) id: string, @Body("targetId") targetId: unknown) {
+    if (typeof targetId !== "string" || targetId === id) throw new NotFoundException();
+    await findPerson(user.id, id);
+    await findPerson(user.id, targetId);
+    await db.transaction(async (tx) => {
+      await tx.update(faces).set({ personId: targetId }).where(eq(faces.personId, id));
+      await tx.delete(people).where(eq(people.id, id));
+    });
+  }
+
   /** Wajah di foto terpilih dipindah ke orang baru tanpa nama. */
   @HttpCode(204)
   @Post(":id/split")
@@ -105,13 +119,21 @@ export class PeopleController {
     });
   }
 
+  /** Orang dihapus beserta pengelompokannya; foto tidak ikut terhapus, dan analisis wajah tidak membuatnya muncul lagi. */
+  @HttpCode(204)
+  @Delete(":id")
+  async remove(@CurrentUser() user: User, @Param("id", ParseUUIDPipe) id: string) {
+    await findPerson(user.id, id);
+    await db.delete(people).where(eq(people.id, id));
+  }
+
   @Get("faces/:id")
   async face(@CurrentUser() user: User, @Param("id", ParseUUIDPipe) id: string, @Res() response: Response) {
     const [face] = await db
       .select({ assetId: faces.assetId, x: faces.x, y: faces.y, width: faces.width, height: faces.height })
       .from(faces)
       .innerJoin(assets, eq(assets.id, faces.assetId))
-      .where(and(eq(faces.id, id), eq(assets.ownerId, user.id)));
+      .where(and(eq(faces.id, id), filterAssets(user.id, {})));
     if (!face) throw new NotFoundException();
     const image = await cropFace(previewPath(face.assetId), face);
     response.set({ "Content-Type": "image/webp", "Cache-Control": "private, max-age=31536000, immutable" }).send(image);

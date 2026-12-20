@@ -16,5 +16,8 @@
   },
   "workspaces": [
     "apps/*"
-  ]
+  ],
+  "bin": {
+    "nimbus": "bin/nimbus.mjs"
+  }
 }

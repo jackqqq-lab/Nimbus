@@ -9,7 +9,12 @@
     "failed": "Belum berhasil. Coba lagi.",
     "more": "Lainnya",
     "open": "Buka",
-    "done": "Selesai"
+    "done": "Selesai",
+    "renameConfirm": "Ganti nama \"{from}\" menjadi \"{to}\"?",
+    "selectAll": "Pilih semua",
+    "showProgress": "Tampilkan progres",
+    "hideProgress": "Sembunyikan progres",
+    "loading": "Memuat…"
   },
   "auth": {
     "loginTitle": "Masuk ke Nimbus",
@@ -36,7 +41,7 @@
     "people": "Orang",
     "search": "Cari",
     "map": "Peta",
-    "archive": "Arsip",
+    "archive": "Tersembunyi",
     "trash": "Sampah",
     "files": "File",
     "shares": "Link berbagi",
@@ -73,7 +78,9 @@
     "noKind": "Tidak ada item untuk jenis ini.",
     "view": "Tampilan",
     "filter": "Filter",
-    "stop": "Hentikan"
+    "stop": "Hentikan",
+    "gridSize": "Ukuran thumbnail",
+    "stopHint": "Pemrosesan foto yang tersisa dihentikan. File yang sudah selesai tetap ada."
   },
   "upload": {
     "drop": "Lepaskan untuk upload",
@@ -89,6 +96,12 @@
     "title": "Penampil foto",
     "share": "Bagikan",
     "more": "Lainnya",
+    "copy": "Salin gambar",
+    "copied": "Gambar disalin",
+    "moreDownloads": "Opsi unduhan lainnya…",
+    "downloadHint": "Unduh versi paling kompatibel (JPEG atau MP4). Pilihan lain ada di menu …",
+    "shareLink": "Buat link berbagi…",
+    "thisItem": "item ini",
     "dlLive": "Live Photo asli (ZIP)",
     "dlLiveHint": "Foto dan videonya dalam satu ZIP, seperti dari Apple.",
     "dlOriginal": "Foto asli",
@@ -126,19 +139,31 @@
     "photoOnly": "Foto saja",
     "pair": "Foto + video (ZIP)",
     "title": "Live Photo",
-    "unlink": "Pisahkan",
-    "link": "Gabungkan sebagai Live Photo",
+    "unlink": "Pisahkan Live Photo",
+    "link": "Gabungkan jadi Live Photo",
     "pickVideo": "Pilih video pasangannya",
     "pickPhoto": "Pilih foto pasangannya",
     "noCandidates": "Tidak ada pasangan yang tersedia.",
-    "failed": "Belum berhasil. Coba lagi."
+    "failed": "Belum berhasil. Coba lagi.",
+    "linkVideo": "Gabungkan jadi Live Photo"
   },
   "empty": {
     "favorites": "Belum ada favorit. Tekan hati di foto yang kamu suka.",
-    "archive": "Arsip kosong. Foto yang diarsipkan hilang dari Library, tapi tetap ada di album.",
+    "archive": "Foto yang disembunyikan hilang dari Library, tapi tetap ada di album.",
     "trash": "Sampah kosong.",
     "album": "Album ini kosong. Pilih foto di Library, lalu tambahkan ke album ini.",
-    "search": "Tidak ada yang cocok. Coba kurangi filternya."
+    "search": "Tidak ada yang cocok. Coba kurangi filternya.",
+    "titles": {
+      "favorites": "Belum ada favorit",
+      "archive": "Belum ada yang disembunyikan",
+      "trash": "Sampah kosong",
+      "album": "Album masih kosong",
+      "person": "Belum ada foto",
+      "library": "Library masih kosong",
+      "albums": "Belum ada album",
+      "people": "Belum ada orang",
+      "map": "Belum ada lokasi"
+    }
   },
   "select": {
     "toggle": "Pilih {name}",
@@ -148,8 +173,8 @@
   "actions": {
     "favorite": "Favorit",
     "unfavorite": "Hapus dari favorit",
-    "archive": "Arsipkan",
-    "unarchive": "Keluarkan dari arsip",
+    "archive": "Sembunyikan",
+    "unarchive": "Tampilkan lagi",
     "trash": "Hapus",
     "restore": "Pulihkan",
     "purge": "Hapus permanen",
@@ -161,8 +186,11 @@
     "emptyTrashHint": "Semua isi Sampah akan dihapus permanen, termasuk file aslinya. Ini tidak bisa dibatalkan.",
     "trashHint": "Isi Sampah dihapus permanen setelah 30 hari.",
     "doneTrash": "{count, plural, other {# item dipindah ke Sampah}}",
-    "doneArchive": "{count, plural, other {# item diarsipkan}}",
-    "doneAlbum": "Ditambahkan ke {name}"
+    "doneArchive": "{count, plural, other {# item disembunyikan}}",
+    "doneAlbum": "Ditambahkan ke {name}",
+    "more": "Menu untuk {name}",
+    "trashTitle": "Hapus dari Library?",
+    "trashConfirm": "{count, plural, other {# item}} dipindah ke Sampah. Setelah 30 hari, item dihapus permanen dan tidak bisa dipulihkan lagi dari Sampah."
   },
   "albums": {
     "create": "Album baru",
@@ -170,8 +198,18 @@
     "rename": "Ganti nama",
     "remove": "Hapus album",
     "removeHint": "Hanya albumnya yang dihapus. Fotonya tetap ada di Library.",
-    "empty": "Belum ada album.",
-    "count": "{count, plural, other {# item}}"
+    "empty": "Buat album untuk mengelompokkan foto dan membagikannya.",
+    "count": "{count, plural, other {# item}}",
+    "back": "Kembali ke Album",
+    "open": "Buka",
+    "download": "Unduh album",
+    "downloadAsk": "Pilih isi yang diunduh",
+    "dlLive": "Semua file, termasuk video Live Photo",
+    "dlLiveHint": "File asli beserta video pasangan Live Photo.",
+    "dlPhotos": "Tanpa video Live Photo",
+    "dlPhotosHint": "Hanya foto dan video biasa, tanpa pasangan Live Photo.",
+    "actions": "Menu untuk {name}",
+    "share": "Buat link berbagi…"
   },
   "people": {
     "count": "{count, plural, other {# foto}}",
@@ -182,12 +220,22 @@
     "nameTitle": "Siapa ini?",
     "mergeHint": "Kalau namanya sama dengan orang lain, keduanya digabung.",
     "split": "Pindahkan ke orang baru",
-    "empty": "Belum ada wajah yang muncul di minimal dua foto.",
+    "empty": "Wajah yang muncul di minimal dua foto akan dikelompokkan di sini.",
     "emptyPerson": "Tidak ada foto orang ini di Library.",
-    "missing": "Model AI belum dipasang. Jalankan perintah ini di PowerShell, lalu nyalakan ulang Nimbus:"
+    "missing": "Model AI belum dipasang. Jalankan perintah ini di PowerShell, lalu nyalakan ulang Nimbus:",
+    "merge": "Gabung dengan…",
+    "mergeTitle": "Gabung dengan siapa?",
+    "mergeText": "Semua foto orang ini dipindah ke orang yang dipilih.",
+    "back": "Kembali ke Orang",
+    "open": "Buka",
+    "actions": "Menu untuk {name}",
+    "mergeFailed": "Belum bisa digabung. Coba lagi.",
+    "renameConfirm": "Beri nama \"{to}\"?",
+    "remove": "Hapus orang",
+    "removeHint": "Pengelompokan wajah orang ini dihapus. Foto tidak ikut terhapus."
   },
   "map": {
-    "empty": "Belum ada foto yang menyimpan lokasi.",
+    "empty": "Foto yang menyimpan lokasi akan muncul di peta ini.",
     "open": "{count, plural, other {Buka # foto di sini}}",
     "count": "{count, plural, other {# foto punya lokasi}}"
   },
@@ -280,7 +328,9 @@
     "trash": "Sampah",
     "free": "Sisa {free} dari {total} di drive {drive}",
     "busy": "Impor ini masih berjalan.",
-    "invalid": "Lokasi atau email tidak valid."
+    "invalid": "Lokasi atau email tidak valid.",
+    "cancelTitle": "Batalkan penyalinan?",
+    "cancelHint": "Penyalinan berhenti. File yang sudah masuk tetap tersimpan."
   },
   "settings": {
     "title": "Pengaturan",
@@ -334,5 +384,12 @@
     "none": "Belum ada yang dipilih",
     "waiting": "Jendela pilihan terbuka di komputer Nimbus…",
     "failed": "Jendela pilihan tidak bisa dibuka."
+  },
+  "lock": {
+    "title": "Halaman terkunci",
+    "text": "Masukkan password akun untuk membuka {name}.",
+    "password": "Password",
+    "open": "Buka",
+    "wrong": "Password salah."
   }
 }

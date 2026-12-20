@@ -48,7 +48,7 @@ export function ShareDialog({ name, target, onClose }: Props) {
             variant="primary"
             onClick={() =>
               navigator.clipboard.writeText(url).then(
-                () => toast({ text: t("share.copied") }),
+                () => toast({ text: t("share.copied"), kind: "success" }),
                 () => {},
               )
             }

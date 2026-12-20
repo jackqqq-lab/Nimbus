@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import {
-  Archive,
+  EyeOff,
   Download,
   Ellipsis,
   Folder,
@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
+import { ChevronLeft } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect } from "react";
 import { importsQuery, meQuery, storageQuery } from "@/lib/queries";
@@ -41,7 +42,7 @@ const GROUPS: { label: string; items: Item[] }[] = [
       { href: "/albums", label: "albums", icon: Layers },
       { href: "/people", label: "people", icon: UserRound },
       { href: "/map", label: "map", icon: MapIcon },
-      { href: "/archive", label: "archive", icon: Archive },
+      { href: "/archive", label: "archive", icon: EyeOff },
       { href: "/trash", label: "trash", icon: Trash2 },
     ],
   },
@@ -97,7 +98,7 @@ function SignedIn({ children }: { children: ReactNode }) {
 
   return (
     <UploadsContext value={uploads}>
-      <ToastProvider>
+      <ToastProvider dock={<ProcessPopup uploads={uploads} />}>
         <nav
           aria-label={t("nav.main")}
           className="panel fixed inset-y-3 left-3 z-20 hidden w-18 flex-col gap-1 overflow-y-auto rounded-xl p-3 [scrollbar-width:none] md:flex lg:w-59"
@@ -179,20 +180,29 @@ function SignedIn({ children }: { children: ReactNode }) {
           ))}
         </div>
 
-        <ProcessPopup uploads={uploads} />
       </ToastProvider>
     </UploadsContext>
   );
 }
 
-type PageProps = { title: string; meta?: string; actions?: ReactNode; scrubber?: boolean; children: ReactNode };
+type PageProps = { title: ReactNode; back?: { href: string; label: string }; meta?: string; actions?: ReactNode; scrubber?: boolean; children: ReactNode };
 
-export function Page({ title, meta, actions, scrubber, children }: PageProps) {
+export function Page({ title, back, meta, actions, scrubber, children }: PageProps) {
   return (
     <>
       <header className="panel fixed top-3 right-3 left-3 z-20 flex h-17 items-center gap-2 rounded-xl px-4 md:left-24 lg:left-65">
+        {back && (
+          <Link
+            href={back.href}
+            aria-label={back.label}
+            title={back.label}
+            className="-ml-2 grid size-10 shrink-0 place-items-center rounded-pill text-accent hover:bg-accent-soft"
+          >
+            <ChevronLeft className="size-6" aria-hidden />
+          </Link>
+        )}
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-title font-extrabold tracking-[-0.02em]">{title}</h1>
+          <h1 className="flex min-w-0 text-title font-extrabold tracking-[-0.02em] [&>*:first-child]:truncate">{title}</h1>
           {meta && <p className="truncate text-caption font-semibold text-text-muted tabular-nums">{meta}</p>}
         </div>
         {actions}

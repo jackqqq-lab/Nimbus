@@ -50,4 +50,5 @@ export function downloadZip(ids: string[]): void {
 }
 
 export const assetUrl = (id: string, file: "thumbnail" | "preview" | "video" | "original" | "compatible" | "live-pair") =>
-  `/api/assets/${id}/${file}`;
+  // `v` memutus cache lama: thumbnail dulu berbentuk kotak dan dicache tanpa batas.
+  `/api/assets/${id}/${file}${file === "thumbnail" ? "?v=2" : ""}`;

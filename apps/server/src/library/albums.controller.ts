@@ -9,6 +9,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   Res,
 } from "@nestjs/common";
 import type { Album, User } from "@nimbus/shared";
@@ -45,7 +46,7 @@ export class AlbumsController {
       })
       .from(albums)
       .leftJoin(albumAssets, eq(albumAssets.albumId, albums.id))
-      .leftJoin(assets, and(eq(assets.id, albumAssets.assetId), filterAssets(user.id, { view: "all" })))
+      .leftJoin(assets, and(eq(assets.id, albumAssets.assetId), filterAssets(user.id, {})))
       .where(eq(albums.ownerId, user.id))
       .groupBy(albums.id)
       .orderBy(sql`lower(${albums.name})`);
@@ -85,7 +86,7 @@ export class AlbumsController {
     const owned = await db
       .select({ assetId: assets.id })
       .from(assets)
-      .where(and(eq(assets.ownerId, user.id), inArray(assets.id, readIds(ids))));
+      .where(and(eq(assets.ownerId, user.id), eq(assets.isArchived, false), inArray(assets.id, readIds(ids))));
     if (owned.length > 0)
       await db
         .insert(albumAssets)
@@ -101,7 +102,12 @@ export class AlbumsController {
   }
 
   @Get(":id/zip")
-  async zip(@CurrentUser() user: User, @Param("id", ParseUUIDPipe) id: string, @Res() response: Response) {
+  async zip(
+    @CurrentUser() user: User,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Query("live") live: unknown,
+    @Res() response: Response,
+  ) {
     const { name } = await findAlbum(user.id, id);
     const items = await db
       .select({ id: assets.id })
@@ -113,6 +119,7 @@ export class AlbumsController {
       await originalFiles(
         user.id,
         items.map((item) => item.id),
+        live !== "0",
       ),
     );
   }

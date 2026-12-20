@@ -27,7 +27,12 @@ export class AssetsService {
   async days(ownerId: string, filter: Filter): Promise<TimelineDay[]> {
     const day = sql<string>`to_char(${assets.takenLocal}, 'YYYY-MM-DD')`;
     return db
-      .select({ day, count: count() })
+      .select({
+        day,
+        count: count(),
+        // Dasar tata letak grid: setiap foto selebar rasio aslinya.
+        ratios: sql<number[]>`array_agg(round(coalesce(${assets.width}::numeric / nullif(${assets.height}, 0), 1), 3)::float8 order by ${assets.takenLocal} desc, ${assets.id} desc)`,
+      })
       .from(assets)
       .where(filterAssets(ownerId, filter))
       .groupBy(day)

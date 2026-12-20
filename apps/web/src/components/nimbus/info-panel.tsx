@@ -3,11 +3,10 @@ import { useLocale, useTranslations } from "next-intl";
 import type { TimelineAsset } from "@nimbus/shared";
 import { formatDuration, formatSize } from "@/lib/format";
 import { detailQuery } from "@/lib/queries";
-import { LivePairing } from "./live-pairing";
 
 const formatExposure = (seconds: number) => (seconds < 1 ? `1/${Math.round(1 / seconds)} s` : `${seconds} s`);
 
-export function InfoPanel({ asset, onChanged }: { asset: TimelineAsset; onChanged: () => void }) {
+export function InfoPanel({ asset }: { asset: TimelineAsset }) {
   const t = useTranslations("viewer");
   const locale = useLocale();
   const { data } = useQuery(detailQuery(asset.id));
@@ -43,20 +42,19 @@ export function InfoPanel({ asset, onChanged }: { asset: TimelineAsset; onChange
   return (
     <aside
       aria-label={t("info")}
-      className="panel-dark absolute right-3 bottom-3 left-3 z-10 max-h-[45%] overflow-y-auto rounded-xl p-5 md:top-3 md:left-auto md:max-h-none md:w-80"
+      className="panel z-10 overflow-y-auto rounded-xl p-5 max-md:absolute max-md:inset-x-3 max-md:bottom-3 max-md:max-h-[45%] md:m-3 md:w-80 md:shrink-0"
     >
       <dl className="flex flex-col gap-3 text-small">
         {entries.map(
           ([label, value]) =>
             value && (
               <div key={label}>
-                <dt className="text-caption font-semibold text-on-dark-muted">{label}</dt>
+                <dt className="text-caption font-semibold text-text-muted">{label}</dt>
                 <dd className="break-words tabular-nums">{value}</dd>
               </div>
             ),
         )}
       </dl>
-      <LivePairing asset={asset} onChanged={onChanged} />
     </aside>
   );
 }

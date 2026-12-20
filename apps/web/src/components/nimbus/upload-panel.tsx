@@ -1,6 +1,5 @@
-import { X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { Button } from "@/components/ui/button";
+import { DURATION, Spinner, ToastCard } from "./toast";
 import type { Uploads } from "@/lib/uploads";
 
 /** Kartu unggahan di `ProcessPopup`. */
@@ -17,41 +16,18 @@ export function UploadPanel({ uploads }: { uploads: Uploads }) {
   ].filter(Boolean);
 
   return (
-    <section className="panel pointer-events-auto rounded-xl p-4">
-      <div className="flex min-h-11 items-center justify-between gap-2">
-        <p className="text-small font-semibold tabular-nums">
-          {active ? t("upload.progress", { done: finished, total: batch.total }) : t("upload.done")}
-        </p>
-        {!active && (
-          <Button variant="ghost" className="px-0" aria-label={t("common.close")} onClick={uploads.dismiss}>
-            <X className="size-[18px]" aria-hidden />
-          </Button>
-        )}
-      </div>
-      {active && (
-        <div
-          role="progressbar"
-          aria-label={t("upload.progress", { done: finished, total: batch.total })}
-          aria-valuenow={Math.round(percent)}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          className="h-1.5 overflow-hidden rounded-pill bg-border"
-        >
-          <div
-            className="h-full origin-left bg-accent transition-transform"
-            style={{ transform: `scaleX(${percent / 100})` }}
-          />
-        </div>
-      )}
-      {summary.length > 0 && <p className="mt-2 text-small text-text-muted">{summary.join(", ")}</p>}
-      {batch.failed.length > 0 && !active && (
-        <div className="mt-2 flex items-center justify-between gap-2 rounded-sm bg-danger-soft pl-3 text-small text-danger-text">
-          <span>{t("upload.failed", { count: batch.failed.length })}</span>
-          <Button variant="ghost" onClick={uploads.retry}>
-            {t("common.retry")}
-          </Button>
-        </div>
-      )}
-    </section>
+    <ToastCard
+      hideable={active}
+      kind={!active && batch.failed.length > 0 ? "warning" : !active ? "success" : "info"}
+      icon={active ? <Spinner /> : undefined}
+      progress={active ? percent : undefined}
+      onClose={active ? undefined : uploads.dismiss}
+      countdown={!active && batch.failed.length === 0 ? { ms: DURATION.success, onDone: uploads.dismiss } : undefined}
+      action={!active && batch.failed.length > 0 ? { label: t("common.retry"), onClick: uploads.retry } : undefined}
+    >
+      <p className="tabular-nums">{active ? t("upload.progress", { done: finished, total: batch.total }) : t("upload.done")}</p>
+      {summary.length > 0 && <p className="font-normal text-text-muted">{summary.join(", ")}</p>}
+      {batch.failed.length > 0 && !active && <p className="font-normal">{t("upload.failed", { count: batch.failed.length })}</p>}
+    </ToastCard>
   );
 }
