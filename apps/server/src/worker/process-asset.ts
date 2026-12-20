@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { encodedVideoPath, moveWithoutOverwrite, previewPath, thumbnailPath } from "../assets/files.js";
+import { linkAutomatically } from "../assets/live-photo.js";
 import { config } from "../config.js";
 import { db } from "../db/client.js";
 import { assetExif, assets } from "../db/schema.js";
@@ -8,8 +9,14 @@ import { makeImages, makeVideo, readMetadata } from "./tools.js";
 
 export async function processAsset(assetId: string): Promise<void> {
   const [asset] = await db.select().from(assets).where(eq(assets.id, assetId));
-  if (!asset || asset.status === "ready") return;
+  if (!asset) return;
 
+  if (asset.status !== "ready") await convert(asset);
+  await linkAutomatically(assetId);
+}
+
+async function convert(asset: typeof assets.$inferSelect): Promise<void> {
+  const assetId = asset.id;
   try {
     const { kind, exif, width, height, displayP3, ...meta } = await readMetadata(asset.path);
     const takenLocal = meta.takenLocal ?? asset.takenLocal;

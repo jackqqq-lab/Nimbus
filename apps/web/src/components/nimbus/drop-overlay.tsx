@@ -3,10 +3,13 @@
 import { Upload } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
+import { rememberFolders } from "@/lib/drive-upload";
 
 async function readEntry(entry: FileSystemEntry): Promise<File[]> {
   if (entry.isFile) {
-    return [await new Promise<File>((resolve, reject) => (entry as FileSystemFileEntry).file(resolve, reject))];
+    const file = await new Promise<File>((resolve, reject) => (entry as FileSystemFileEntry).file(resolve, reject));
+    rememberFolders(file, entry.fullPath.split("/").slice(1, -1));
+    return [file];
   }
   const reader = (entry as FileSystemDirectoryEntry).createReader();
   const files: File[] = [];
@@ -24,7 +27,7 @@ async function readDrop(transfer: DataTransfer): Promise<File[]> {
   return (await Promise.all(entries.map(readEntry))).flat();
 }
 
-export function DropOverlay({ onFiles }: { onFiles: (files: File[]) => void }) {
+export function DropOverlay({ onFiles, hint }: { onFiles: (files: File[]) => void; hint?: string }) {
   const t = useTranslations("upload");
   const [dragging, setDragging] = useState(false);
 
@@ -62,7 +65,7 @@ export function DropOverlay({ onFiles }: { onFiles: (files: File[]) => void }) {
       <div className="flex flex-col items-center gap-3 rounded-xl border-2 border-dashed border-accent/35 bg-surface px-12 py-10 text-center">
         <Upload className="size-12 text-accent" aria-hidden />
         <p className="text-subtitle font-semibold">{t("drop")}</p>
-        <p className="text-small text-text-muted">{t("dropHint")}</p>
+        <p className="text-small text-text-muted">{hint ?? t("dropHint")}</p>
       </div>
     </div>
   );

@@ -1,22 +1,53 @@
 export class ApiError extends Error {
-  constructor(readonly status: number) {
+  constructor(
+    readonly status: number,
+    /** Pesan dari server, kalau ada. */
+    readonly detail?: string,
+  ) {
     super(`API ${status}`);
   }
 }
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api${path}`, init);
-  if (!response.ok) throw new ApiError(response.status);
   const text = await response.text();
+  if (!response.ok) {
+    const message = (() => {
+      try {
+        return (JSON.parse(text) as { message?: unknown }).message;
+      } catch {
+        return undefined;
+      }
+    })();
+    throw new ApiError(response.status, typeof message === "string" ? message : undefined);
+  }
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
-export function postJson<T>(path: string, body: unknown): Promise<T> {
+export function sendJson<T>(method: "POST" | "PUT" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<T> {
   return api<T>(path, {
-    method: "POST",
+    method,
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    body: body === undefined ? undefined : JSON.stringify(body),
   });
 }
 
-export const assetUrl = (id: string, file: "thumbnail" | "preview" | "video" | "original") => `/api/assets/${id}/${file}`;
+export const postJson = <T>(path: string, body: unknown) => sendJson<T>("POST", path, body);
+
+/** Lewat form biasa, supaya browser langsung menulis ZIP ke disk tanpa menahannya di memori. */
+export function downloadZip(ids: string[]): void {
+  const form = document.createElement("form");
+  form.method = "post";
+  form.action = "/api/library/zip";
+  const input = document.createElement("input");
+  input.type = "hidden";
+  input.name = "ids";
+  input.value = ids.join(",");
+  form.append(input);
+  document.body.append(form);
+  form.submit();
+  form.remove();
+}
+
+export const assetUrl = (id: string, file: "thumbnail" | "preview" | "video" | "original" | "live-pair") =>
+  `/api/assets/${id}/${file}`;

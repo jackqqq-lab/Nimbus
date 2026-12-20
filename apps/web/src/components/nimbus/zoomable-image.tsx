@@ -1,6 +1,10 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
+import { useLivePress } from "@/lib/use-live-press";
+import { LiveBadge } from "./live-badge";
+import { LiveVideo } from "./live-video";
 
 const MAX_SCALE = 5;
 const SWIPE_DISTANCE = 60;
@@ -10,10 +14,23 @@ type Point = { x: number; y: number };
 
 const RESET: View = { scale: 1, x: 0, y: 0 };
 
-type Props = { src: string; placeholder: string; alt: string; onPrevious: () => void; onNext: () => void };
+type Props = {
+  src: string;
+  placeholder: string;
+  alt: string;
+  liveVideoId: string | null;
+  onPrevious: () => void;
+  onNext: () => void;
+};
 
-/** Foto layar penuh: scroll, cubit, atau ketuk dua kali untuk zoom, geser untuk pindah foto. */
-export function ZoomableImage({ src, placeholder, alt, onPrevious, onNext }: Props) {
+/**
+ * Foto layar penuh: scroll, cubit, atau ketuk dua kali untuk zoom, geser untuk pindah foto.
+ * Live Photo diputar dengan menahan foto, atau lewat tanda LIVE.
+ */
+export function ZoomableImage({ src, placeholder, alt, liveVideoId, onPrevious, onNext }: Props) {
+  const t = useTranslations("live");
+  const live = useLivePress(liveVideoId !== null, { hover: false });
+  const [progress, setProgress] = useState(0);
   const area = useRef<HTMLDivElement>(null);
   const pointers = useRef(new Map<number, Point>());
   const swipeStart = useRef<Point | null>(null);
@@ -57,13 +74,17 @@ export function ZoomableImage({ src, placeholder, alt, onPrevious, onNext }: Pro
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
     event.currentTarget.setPointerCapture(event.pointerId);
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    swipeStart.current = pointers.current.size === 1 && view.scale === 1 ? { x: event.clientX, y: event.clientY } : null;
+    swipeStart.current =
+      pointers.current.size === 1 && view.scale === 1 ? { x: event.clientX, y: event.clientY } : null;
     setTouching(true);
+    if (pointers.current.size === 1) live.handlers.onPointerDown(event);
+    else live.stop();
   }
 
   function onPointerMove(event: PointerEvent<HTMLDivElement>) {
     const before = pointers.current.get(event.pointerId);
     if (!before) return;
+    live.handlers.onPointerMove(event);
     const now = { x: event.clientX, y: event.clientY };
     const other = [...pointers.current].find(([id]) => id !== event.pointerId)?.[1];
     pointers.current.set(event.pointerId, now);
@@ -82,7 +103,8 @@ export function ZoomableImage({ src, placeholder, alt, onPrevious, onNext }: Pro
 
     const start = swipeStart.current;
     swipeStart.current = null;
-    if (!start || event.type === "pointercancel") return;
+    live.stop();
+    if (live.consumeHold() || !start || event.type === "pointercancel") return;
     const dx = event.clientX - start.x;
     if (Math.abs(dx) < SWIPE_DISTANCE || Math.abs(dx) < Math.abs(event.clientY - start.y)) return;
     if (dx > 0) onPrevious();
@@ -90,24 +112,49 @@ export function ZoomableImage({ src, placeholder, alt, onPrevious, onNext }: Pro
   }
 
   return (
-    <div
-      ref={area}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerEnd}
-      onPointerCancel={onPointerEnd}
-      onDoubleClick={(event) =>
-        view.scale > 1 ? setView(RESET) : zoomAt({ x: event.clientX, y: event.clientY }, 2.5)
-      }
-      className={`absolute inset-0 touch-none select-none ${view.scale > 1 ? "cursor-grab active:cursor-grabbing" : ""}`}
-    >
+    <>
       <div
-        className={`size-full ${touching ? "" : "transition-transform"}`}
-        style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
+        ref={area}
+        onContextMenu={live.handlers.onContextMenu}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerEnd}
+        onPointerCancel={onPointerEnd}
+        onDoubleClick={(event) =>
+          view.scale > 1 ? setView(RESET) : zoomAt({ x: event.clientX, y: event.clientY }, 2.5)
+        }
+        className={`absolute inset-0 touch-none select-none ${view.scale > 1 ? "cursor-grab active:cursor-grabbing" : ""}`}
       >
-        <img src={placeholder} alt="" draggable={false} className="absolute inset-0 m-auto max-h-full max-w-full opacity-40 blur-xl" />
-        <img src={src} alt={alt} draggable={false} className="absolute inset-0 size-full object-contain" />
+        <div
+          className={`size-full ${touching ? "" : "transition-transform"}`}
+          style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
+        >
+          <img
+            src={placeholder}
+            alt=""
+            draggable={false}
+            className="absolute inset-0 m-auto max-h-full max-w-full opacity-40 blur-xl"
+          />
+          <img src={src} alt={alt} draggable={false} className="absolute inset-0 size-full object-contain" />
+          {liveVideoId && live.playing && (
+            <LiveVideo videoId={liveVideoId} fit="contain" onEnded={live.stop} onProgress={setProgress} />
+          )}
+        </div>
       </div>
-    </div>
+      {liveVideoId && (
+        <LiveBadge
+          aria-label={t("play")}
+          onPointerEnter={(event) => event.pointerType === "mouse" && live.play()}
+          onPointerLeave={live.stop}
+          onClick={live.play}
+          className="absolute top-[76px] left-4"
+        />
+      )}
+      {live.playing && (
+        <div className="absolute inset-x-0 bottom-0 h-1">
+          <div className="h-full origin-left bg-live" style={{ transform: `scaleX(${progress})` }} />
+        </div>
+      )}
+    </>
   );
 }

@@ -1,4 +1,4 @@
-import { mkdir, open, rename } from "node:fs/promises";
+import { copyFile, mkdir, open, rename, rm } from "node:fs/promises";
 import { extname, join } from "node:path";
 import type { AssetKind } from "@nimbus/shared";
 import { config } from "../config.js";
@@ -24,6 +24,17 @@ export function safeFileName(name: string): string {
   return `${reserved ? "_" : ""}${stem}${extension}`;
 }
 
+/** `rename` yang juga jalan antar drive, karena library dan Drive bisa ada di drive lain dari folder impor. */
+export async function moveFile(source: string, target: string): Promise<void> {
+  try {
+    await rename(source, target);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EXDEV") throw error;
+    await copyFile(source, target);
+    await rm(source);
+  }
+}
+
 /** Memindahkan file ke folder tujuan tanpa pernah menimpa file lain. */
 export async function moveWithoutOverwrite(source: string, folder: string, name: string): Promise<string> {
   await mkdir(folder, { recursive: true });
@@ -39,7 +50,7 @@ export async function moveWithoutOverwrite(source: string, folder: string, name:
       if ((error as NodeJS.ErrnoException).code === "EEXIST") continue;
       throw error;
     }
-    await rename(source, target);
+    await moveFile(source, target);
     return target;
   }
 }

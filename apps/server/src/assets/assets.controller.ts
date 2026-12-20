@@ -1,6 +1,8 @@
 import {
   BadRequestException,
+  Body,
   Controller,
+  Delete,
   Get,
   Headers,
   HttpCode,
@@ -9,6 +11,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
   Req,
   Res,
 } from "@nestjs/common";
@@ -17,21 +20,9 @@ import type { Request, Response } from "express";
 import { CurrentUser } from "../auth/auth.guard.js";
 import { AssetsService } from "./assets.service.js";
 import { encodedVideoPath, previewPath, thumbnailPath } from "./files.js";
-
-// File turunan tidak pernah berubah untuk id yang sama, jadi aman disimpan browser.
-const CACHE_FOREVER = "private, max-age=31536000, immutable";
-
-function sendMedia(response: Response, path: string, contentType: string): void {
-  response.sendFile(
-    path,
-    { dotfiles: "allow", cacheControl: false, headers: { "Content-Type": contentType, "Cache-Control": CACHE_FOREVER } },
-    (error) => {
-      if (!error || response.headersSent) return;
-      response.removeHeader("Cache-Control");
-      response.status(404).end();
-    },
-  );
-}
+import { type Filter, parseFilter } from "./filter.js";
+import { sendMedia } from "./send-media.js";
+import { sendZip } from "./zip.js";
 
 function decodeFileName(header: string | undefined): string {
   try {
@@ -47,13 +38,13 @@ export class AssetsController {
   constructor(@Inject(AssetsService) private readonly assets: AssetsService) {}
 
   @Get("timeline/days")
-  days(@CurrentUser() user: User) {
-    return this.assets.days(user.id);
+  async days(@CurrentUser() user: User, @Query() query: Record<string, unknown>) {
+    return this.assets.days(user.id, parseFilter(query));
   }
 
   @Get("timeline/months/:month")
-  month(@CurrentUser() user: User, @Param("month") month: string) {
-    return this.assets.month(user.id, month);
+  async month(@CurrentUser() user: User, @Param("month") month: string, @Query() query: Record<string, unknown>) {
+    return this.assets.month(user.id, month, parseFilter(query));
   }
 
   /** Isi file dikirim langsung sebagai body, tanpa multipart. */
@@ -76,6 +67,12 @@ export class AssetsController {
   }
 
   @HttpCode(204)
+  @Post("assets/stop-processing")
+  stopProcessing(@CurrentUser() user: User) {
+    return this.assets.stopProcessing(user.id);
+  }
+
+  @HttpCode(204)
   @Post("assets/retry-failed")
   retryFailed(@CurrentUser() user: User) {
     return this.assets.retryFailed(user.id);
@@ -84,6 +81,33 @@ export class AssetsController {
   @Get("assets/:id")
   detail(@CurrentUser() user: User, @Param("id", ParseUUIDPipe) id: string) {
     return this.assets.detail(user.id, id);
+  }
+
+  @Get("assets/:id/live-candidates")
+  liveCandidates(@CurrentUser() user: User, @Param("id", ParseUUIDPipe) id: string) {
+    return this.assets.liveCandidates(user.id, id);
+  }
+
+  @HttpCode(204)
+  @Post("assets/:id/live")
+  linkLive(
+    @CurrentUser() user: User,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body("otherId", ParseUUIDPipe) otherId: string,
+  ) {
+    return this.assets.linkLive(user.id, id, otherId);
+  }
+
+  @HttpCode(204)
+  @Delete("assets/:id/live")
+  unlinkLive(@CurrentUser() user: User, @Param("id", ParseUUIDPipe) id: string) {
+    return this.assets.unlinkLive(user.id, id);
+  }
+
+  @Get("assets/:id/live-pair")
+  async livePair(@CurrentUser() user: User, @Param("id", ParseUUIDPipe) id: string, @Res() response: Response) {
+    const { name, files } = await this.assets.livePair(user.id, id);
+    sendZip(response, name, files);
   }
 
   @Get("assets/:id/thumbnail")

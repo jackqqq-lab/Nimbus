@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
-@theme {
+/* inline: kelas seperti bg-accent membaca --accent di tempat pemakaian, jadi bisa diganti per ruang lewat data-tone. */
+@theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-surface-muted: var(--surface-muted);
@@ -12,14 +13,27 @@
   --color-accent-soft: var(--accent-soft);
   --color-accent-text: var(--accent-text);
   --color-live: #f59e0b;
-  --color-fav: #ec4899;
-  --color-share: #8b5cf6;
-  --color-success: #22c55e;
-  --color-danger: #ef4444;
+  --color-fav: var(--fav);
+  --color-fav-soft: var(--fav-soft);
+  --color-fav-text: var(--fav-text);
+  --color-photos: var(--photos);
+  --color-album: var(--album);
+  --color-album-soft: var(--album-soft);
+  --color-album-text: var(--album-text);
+  --color-drive: var(--drive);
+  --color-drive-soft: var(--drive-soft);
+  --color-drive-text: var(--drive-text);
+  --color-share: var(--share);
+  --color-share-soft: var(--share-soft);
+  --color-share-text: var(--share-text);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-text: var(--success-text);
+  --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-danger-text: var(--danger-text);
-  --color-glass-inset: var(--glass-inset);
   --color-viewer: #05070c;
+  --color-badge: rgba(15, 23, 42, 0.62);
   --color-on-dark: #ffffff;
   --color-on-dark-muted: rgba(255, 255, 255, 0.72);
 
@@ -55,79 +69,115 @@
 
 :root {
   color-scheme: light;
-  --bg: #f6f8fb;
+  --bg: #f8fafd;
   --surface: #ffffff;
-  --surface-muted: #eef2f7;
-  --border: #e3e8ef;
-  --text: #0f172a;
-  --text-muted: #5b6475;
-  --accent: #2563eb;
-  --accent-fg: #ffffff;
-  --accent-soft: #dbeafe;
-  --accent-text: #1d4ed8;
-  --danger-soft: #fee2e2;
-  --danger-text: #991b1b;
+  --surface-muted: #f1f3f4;
+  --border: #dadce0;
+  --text: #1f1f1f;
+  --text-muted: #5f6368;
 
-  --glass-bg: rgba(255, 255, 255, 0.72);
-  --glass-inset: rgba(255, 255, 255, 0.6);
-  --glass-border: rgba(255, 255, 255, 0.7);
-  --glass-highlight: rgba(255, 255, 255, 0.95);
-  --glass-reflection: rgba(255, 255, 255, 0.5);
-  --glass-shadow: 0 10px 36px rgba(15, 23, 42, 0.14);
-  --glass-blur: 28px;
-  --float: 0 12px 32px rgba(15, 23, 42, 0.12);
+  --photos: #1a73e8;
+  --photos-soft: #e8eaed;
+  --photos-text: #0842a0;
+  --fav: #d6204f;
+  --fav-soft: #fde0e8;
+  --fav-text: #a1103a;
+  --album: #b06000;
+  --album-soft: #feefc3;
+  --album-text: #7a4100;
+  --drive: #0f766e;
+  --drive-soft: #ccfbf1;
+  --drive-text: #115e59;
+  --share: #7c3aed;
+  --share-soft: #ede9fe;
+  --share-text: #5b21b6;
+  --success: #188038;
+  --success-soft: #ceead6;
+  --success-text: #0d652d;
+  --danger: #d93025;
+  --danger-soft: #fad2cf;
+  --danger-text: #a50e0e;
+
+  --accent: var(--photos);
+  --accent-fg: #ffffff;
+  --accent-soft: var(--photos-soft);
+  --accent-text: var(--photos-text);
+  --button-highlight: rgba(255, 255, 255, 0.45);
+
+  --float: 0 12px 32px rgba(31, 31, 31, 0.14);
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0b1220;
-  --surface: #131c2e;
-  --surface-muted: #0f1726;
-  --border: #243049;
-  --text: #e6ebf5;
-  --text-muted: #a3aec2;
-  --accent: #60a5fa;
-  --accent-fg: #0b1220;
-  --accent-soft: #1e3a5f;
-  --accent-text: #93c5fd;
-  --danger-soft: #451a1f;
-  --danger-text: #fecaca;
+  --bg: #131314;
+  --surface: #1e1f20;
+  --surface-muted: #28292a;
+  --border: #444746;
+  --text: #e3e3e3;
+  --text-muted: #c4c7c5;
 
-  --glass-bg: rgba(19, 28, 46, 0.72);
-  --glass-inset: rgba(255, 255, 255, 0.08);
-  --glass-border: rgba(255, 255, 255, 0.14);
-  --glass-highlight: rgba(255, 255, 255, 0.18);
-  --glass-reflection: rgba(255, 255, 255, 0.06);
-  --glass-shadow: 0 10px 36px rgba(0, 0, 0, 0.4);
+  --photos: #1a73e8;
+  --photos-soft: #37393c;
+  --photos-text: #a8c7fa;
+  --fav: #d6204f;
+  --fav-soft: #4a1428;
+  --fav-text: #ffb1c8;
+  --album: #b06000;
+  --album-soft: #3d2a00;
+  --album-text: #fdd663;
+  --drive: #0f766e;
+  --drive-soft: #0f3b39;
+  --drive-text: #5eead4;
+  --share: #8046ee;
+  --share-soft: #2e2350;
+  --share-text: #c4b5fd;
+  --success: #188038;
+  --success-soft: #0f3d1d;
+  --success-text: #81c995;
+  --danger: #d93025;
+  --danger-soft: #4a1512;
+  --danger-text: #f6aea9;
+  --accent-fg: #ffffff;
+
 }
 
-@utility glass {
-  background: radial-gradient(120% 60% at 20% 0%, var(--glass-reflection), transparent 55%), var(--glass-bg);
-  backdrop-filter: blur(var(--glass-blur)) saturate(180%);
-  border: 1px solid var(--glass-border);
-  box-shadow:
-    inset 0 1px 0 var(--glass-highlight),
-    var(--glass-shadow);
-
-  @media (prefers-reduced-transparency: reduce) {
-    background: var(--surface);
-    backdrop-filter: none;
-  }
+/* Panel navigasi dan kontrol: permukaan solid dengan garis tepi, tanpa blur. */
+@utility panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--float);
 }
 
-@utility glass-dark {
-  background: rgba(20, 24, 33, 0.55);
-  backdrop-filter: blur(22px) saturate(170%);
+/* Kontrol di atas foto (viewer, pratinjau). Selalu gelap, apa pun temanya. */
+@utility panel-dark {
+  background: #18181a;
   border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: var(--float);
+  color: white;
+}
+
+/* Ikon aplikasi, design-system bagian 14. */
+@utility app-icon {
+  border-radius: 22%;
+  background: linear-gradient(160deg, #7cc0ff, #2f7bf5 50%, #1d4ed8);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
   color: white;
 
-  @media (prefers-reduced-transparency: reduce) {
-    background: #141821;
-    backdrop-filter: none;
+  [data-theme="dark"] & {
+    background: linear-gradient(160deg, #25324d, #0b1220);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    color: #93c5fd;
   }
 }
 
 @layer base {
+  /* Gulir halaman tanpa bilah bawaan browser. Posisi ditunjukkan `DateScrubber`. */
+  html {
+    scrollbar-width: none;
+  }
+  html::-webkit-scrollbar {
+    display: none;
+  }
   body {
     background: var(--bg);
     color: var(--text);
@@ -144,6 +194,10 @@
   :focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--accent-soft);
+    color: var(--accent-text);
   }
 }
 

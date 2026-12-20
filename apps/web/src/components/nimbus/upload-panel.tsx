@@ -3,6 +3,7 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import type { Uploads } from "@/lib/uploads";
 
+/** Kartu unggahan di `ProcessPopup`. */
 export function UploadPanel({ uploads }: { uploads: Uploads }) {
   const t = useTranslations();
   const { batch, active, finished } = uploads;
@@ -16,10 +17,7 @@ export function UploadPanel({ uploads }: { uploads: Uploads }) {
   ].filter(Boolean);
 
   return (
-    <section
-      aria-live="polite"
-      className="glass fixed right-3 bottom-[max(12px,env(safe-area-inset-bottom))] left-3 z-30 rounded-xl p-4 md:right-auto md:left-24 md:w-80 lg:left-[260px]"
-    >
+    <section className="panel pointer-events-auto rounded-xl p-4">
       <div className="flex min-h-11 items-center justify-between gap-2">
         <p className="text-small font-semibold tabular-nums">
           {active ? t("upload.progress", { done: finished, total: batch.total }) : t("upload.done")}
@@ -39,7 +37,10 @@ export function UploadPanel({ uploads }: { uploads: Uploads }) {
           aria-valuemax={100}
           className="h-1.5 overflow-hidden rounded-pill bg-border"
         >
-          <div className="h-full origin-left bg-accent transition-transform" style={{ transform: `scaleX(${percent / 100})` }} />
+          <div
+            className="h-full origin-left bg-accent transition-transform"
+            style={{ transform: `scaleX(${percent / 100})` }}
+          />
         </div>
       )}
       {summary.length > 0 && <p className="mt-2 text-small text-text-muted">{summary.join(", ")}</p>}

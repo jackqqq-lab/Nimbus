@@ -1,0 +1,146 @@
+import type { Model } from "./models.js";
+import { normalize } from "./vector.js";
+
+/** Piksel RGB tanpa jeda antarbaris. */
+export type Pixels = { data: Uint8Array; width: number; height: number };
+
+type Point = [number, number];
+type Candidate = { score: number; x1: number; y1: number; x2: number; y2: number; points: Point[] };
+
+/** Posisi dan ukuran kotak ditulis 0 sampai 1, relatif terhadap gambar. */
+export type Face = { x: number; y: number; width: number; height: number; score: number; embedding: Float32Array };
+
+export const DETECTION_SIZE = 640;
+const STRIDES = [8, 16, 32];
+const MIN_SCORE = 0.7;
+const MAX_OVERLAP = 0.4;
+// Wajah yang lebih kecil dari ini, dalam piksel preview, terlalu buram untuk dikenali.
+const MIN_FACE = 48;
+
+const FACE_SIZE = 112;
+// Letak mata, hidung, dan ujung bibir yang diharapkan model pengenal wajah.
+const TEMPLATE: Point[] = [
+  [38.2946, 51.6963],
+  [73.5318, 51.5014],
+  [56.0252, 71.7366],
+  [41.5493, 92.3655],
+  [70.7299, 92.2041],
+];
+
+function overlap(a: Candidate, b: Candidate): number {
+  const width = Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1);
+  const height = Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1);
+  if (width <= 0 || height <= 0) return 0;
+  const area = (box: Candidate) => (box.x2 - box.x1) * (box.y2 - box.y1);
+  return (width * height) / (area(a) + area(b) - width * height);
+}
+
+async function detect(model: Model, { data }: Pixels): Promise<Candidate[]> {
+  const plane = DETECTION_SIZE ** 2;
+  const input = new Float32Array(plane * 3);
+  for (let pixel = 0; pixel < plane; pixel++) {
+    for (let channel = 0; channel < 3; channel++)
+      input[channel * plane + pixel] = (data[pixel * 3 + channel]! - 127.5) / 128;
+  }
+  const outputs = Object.values(await model.run(input, [1, 3, DETECTION_SIZE, DETECTION_SIZE]));
+
+  const found: Candidate[] = [];
+  for (const stride of STRIDES) {
+    const cells = DETECTION_SIZE / stride;
+    const count = cells * cells * 2;
+    const read = (columns: number) =>
+      outputs.find(({ dims }) => dims[0] === count && dims[1] === columns)!.data as Float32Array;
+    const [scores, boxes, points] = [read(1), read(4), read(10)];
+    for (let index = 0; index < count; index++) {
+      if (scores[index]! < MIN_SCORE) continue;
+      const cell = Math.floor(index / 2);
+      const x = (cell % cells) * stride;
+      const y = Math.floor(cell / cells) * stride;
+      const box = (offset: number) => boxes[index * 4 + offset]! * stride;
+      found.push({
+        score: scores[index]!,
+        x1: x - box(0),
+        y1: y - box(1),
+        x2: x + box(2),
+        y2: y + box(3),
+        points: TEMPLATE.map((_, point) => [
+          x + points[index * 10 + point * 2]! * stride,
+          y + points[index * 10 + point * 2 + 1]! * stride,
+        ]),
+      });
+    }
+  }
+  const kept: Candidate[] = [];
+  for (const face of found.sort((a, b) => b.score - a.score)) {
+    if (kept.every((other) => overlap(face, other) <= MAX_OVERLAP)) kept.push(face);
+  }
+  return kept;
+}
+
+/** Memutar dan mengecilkan wajah supaya mata, hidung, dan bibirnya jatuh di posisi TEMPLATE. */
+function align({ data, width, height }: Pixels, points: Point[]): Float32Array {
+  const mean = (list: Point[], axis: 0 | 1) => list.reduce((sum, point) => sum + point[axis], 0) / list.length;
+  const [fromX, fromY, toX, toY] = [mean(TEMPLATE, 0), mean(TEMPLATE, 1), mean(points, 0), mean(points, 1)];
+  let [cosine, sine, total] = [0, 0, 0];
+  TEMPLATE.forEach(([templateX, templateY], index) => {
+    const [x, y] = [templateX - fromX, templateY - fromY];
+    const [u, v] = [points[index]![0] - toX, points[index]![1] - toY];
+    cosine += x * u + y * v;
+    sine += x * v - y * u;
+    total += x * x + y * y;
+  });
+  cosine /= total;
+  sine /= total;
+
+  const plane = FACE_SIZE ** 2;
+  const output = new Float32Array(plane * 3);
+  const at = (x: number, y: number, channel: number) =>
+    x < 0 || y < 0 || x >= width || y >= height ? 0 : data[(y * width + x) * 3 + channel]!;
+  for (let row = 0; row < FACE_SIZE; row++) {
+    for (let column = 0; column < FACE_SIZE; column++) {
+      const x = cosine * (column - fromX) - sine * (row - fromY) + toX;
+      const y = sine * (column - fromX) + cosine * (row - fromY) + toY;
+      const [left, top] = [Math.floor(x), Math.floor(y)];
+      const [dx, dy] = [x - left, y - top];
+      for (let channel = 0; channel < 3; channel++) {
+        const value =
+          (at(left, top, channel) * (1 - dx) + at(left + 1, top, channel) * dx) * (1 - dy) +
+          (at(left, top + 1, channel) * (1 - dx) + at(left + 1, top + 1, channel) * dx) * dy;
+        output[channel * plane + row * FACE_SIZE + column] = (value - 127.5) / 127.5;
+      }
+    }
+  }
+  return output;
+}
+
+/** `small` adalah gambar yang sama, dikecilkan ke pojok kiri atas kotak DETECTION_SIZE. */
+export async function findFaces(
+  models: { detection: Model; recognition: Model },
+  small: Pixels,
+  readFull: () => Promise<Pixels>,
+): Promise<Face[]> {
+  const candidates = await detect(models.detection, small);
+  if (candidates.length === 0) return [];
+
+  const full = await readFull();
+  const scale = Math.max(full.width, full.height) / DETECTION_SIZE;
+  const faces: Face[] = [];
+  for (const { score, x1, y1, x2, y2, points } of candidates) {
+    const [width, height] = [(x2 - x1) * scale, (y2 - y1) * scale];
+    if (Math.min(width, height) < MIN_FACE) continue;
+    const input = align(
+      full,
+      points.map(([x, y]) => [x * scale, y * scale]),
+    );
+    const [output] = Object.values(await models.recognition.run(input, [1, 3, FACE_SIZE, FACE_SIZE]));
+    faces.push({
+      score,
+      x: (x1 * scale) / full.width,
+      y: (y1 * scale) / full.height,
+      width: width / full.width,
+      height: height / full.height,
+      embedding: normalize(output!.data as Float32Array),
+    });
+  }
+  return faces;
+}

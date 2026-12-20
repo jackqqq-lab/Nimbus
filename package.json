@@ -3,14 +3,18 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "setup": "pnpm install && pnpm build && pnpm db:setup",
-    "db:setup": "pnpm -C apps/server db:setup",
-    "build": "pnpm -C apps/server build && pnpm -C apps/web build",
-    "start": "concurrently -k -n api,worker,web \"pnpm -C apps/server start\" \"pnpm -C apps/server start:worker\" \"pnpm -C apps/web start\"",
-    "dev": "pnpm -C apps/server build && concurrently -k -n tsc,api,worker,web \"pnpm -C apps/server build:watch\" \"pnpm -C apps/server dev\" \"pnpm -C apps/server dev:worker\" \"pnpm -C apps/web dev\"",
-    "test": "pnpm -C apps/server test"
+    "setup": "npm install && npm run build && npm run db:setup",
+    "db:setup": "npm run db:setup -w apps/server",
+    "build": "npm run build -w apps/server && npm run build -w apps/web",
+    "start": "concurrently -k -n api,worker,share,web \"npm run start -w apps/server\" \"npm run start:worker -w apps/server\" \"npm run start:share -w apps/server\" \"npm run start -w apps/web\"",
+    "dev": "npm install && npm run build -w apps/server && npm run db:setup && concurrently -k -n tsc,api,worker,share,web \"npm run build:watch -w apps/server\" \"npm run dev -w apps/server\" \"npm run dev:worker -w apps/server\" \"npm run dev:share -w apps/server\" \"npm run dev -w apps/web\"",
+    "models": "npm run models -w apps/server",
+    "test": "npm run test -w apps/server"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"
-  }
+  },
+  "workspaces": [
+    "apps/*"
+  ]
 }

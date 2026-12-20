@@ -4,6 +4,14 @@ import { APP_GUARD, NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { AssetsController } from "./assets/assets.controller.js";
 import { AssetsService, QUEUE } from "./assets/assets.service.js";
+import { AlbumsController } from "./library/albums.controller.js";
+import { LibraryController } from "./library/library.controller.js";
+import { ImportsController } from "./imports/imports.controller.js";
+import { DriveController } from "./drive/drive.controller.js";
+import { PeopleController } from "./ai/people.controller.js";
+import { SharesController } from "./share/shares.controller.js";
+import { StorageController } from "./storage/storage.controller.js";
+import { SystemController } from "./system/system.controller.js";
 import { AuthController } from "./auth/auth.controller.js";
 import { AuthGuard } from "./auth/auth.guard.js";
 import { AuthService } from "./auth/auth.service.js";
@@ -12,7 +20,18 @@ import { startQueue } from "./queue.js";
 import { proxyWebSockets, webProxy } from "./web-proxy.js";
 
 @Module({
-  controllers: [AuthController, AssetsController],
+  controllers: [
+    AuthController,
+    AssetsController,
+    LibraryController,
+    AlbumsController,
+    ImportsController,
+    DriveController,
+    SharesController,
+    PeopleController,
+    StorageController,
+    SystemController,
+  ],
   providers: [
     AuthService,
     AssetsService,
@@ -26,6 +45,9 @@ const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger
 app.setGlobalPrefix("api");
 app.disable("x-powered-by");
 app.use(webProxy);
+// Daftar id dari pilihan ribuan foto melebihi batas bawaan 100 KB.
+app.useBodyParser("json", { limit: "2mb" });
+app.useBodyParser("urlencoded", { limit: "2mb", extended: false });
 
 const server = app.getHttpServer();
 // Upload video besar boleh lama, asalkan datanya masih mengalir.

@@ -1,11 +1,23 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { UploadResult } from "@nimbus/shared";
+import { sendToDrive } from "./drive-upload";
 import { statusQuery } from "./queries";
 
 const EXTENSIONS = [
-  ".heic", ".heif", ".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif", ".tif", ".tiff",
-  ".mov", ".mp4", ".m4v",
+  ".heic",
+  ".heif",
+  ".jpg",
+  ".jpeg",
+  ".png",
+  ".webp",
+  ".gif",
+  ".avif",
+  ".tif",
+  ".tiff",
+  ".mov",
+  ".mp4",
+  ".m4v",
 ];
 export const ACCEPTED_TYPES = EXTENSIONS.join(",");
 
@@ -18,15 +30,18 @@ type Batch = {
   created: number;
   duplicates: number;
   skipped: number;
-  failed: File[];
+  failed: Job[];
 };
+
+type Send = (file: File, onProgress: (sent: number) => void) => Promise<{ duplicate: boolean }>;
+type Job = { file: File; send: Send };
 
 const EMPTY: Batch = { totalBytes: 0, sentBytes: 0, total: 0, created: 0, duplicates: 0, skipped: 0, failed: [] };
 
 const finishedCount = (batch: Batch) => batch.created + batch.duplicates + batch.failed.length;
 
 // fetch belum bisa melaporkan progres upload, jadi di sini memakai XMLHttpRequest.
-function send(file: File, onProgress: (sent: number) => void): Promise<UploadResult> {
+function sendPhoto(file: File, onProgress: (sent: number) => void): Promise<UploadResult> {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
     request.open("POST", "/api/assets");
@@ -43,17 +58,19 @@ function send(file: File, onProgress: (sent: number) => void): Promise<UploadRes
   });
 }
 
+const isPhoto = (file: File) => EXTENSIONS.some((extension) => file.name.toLowerCase().endsWith(extension));
+
 export function useUploads() {
   const client = useQueryClient();
-  const queue = useRef<File[]>([]);
+  const queue = useRef<Job[]>([]);
   const running = useRef(0);
   const [batch, setBatch] = useState<Batch>(EMPTY);
   const active = finishedCount(batch) < batch.total;
 
   const work = useCallback(async () => {
     running.current++;
-    for (let file = queue.current.shift(); file; file = queue.current.shift()) {
-      const current = file;
+    for (let job = queue.current.shift(); job; job = queue.current.shift()) {
+      const current = job;
       let reported = 0;
       const report = (sent: number) => {
         const change = sent - reported;
@@ -61,36 +78,54 @@ export function useUploads() {
         setBatch((b) => ({ ...b, sentBytes: b.sentBytes + change }));
       };
       try {
-        const { duplicate } = await send(current, report);
+        const { duplicate } = await current.send(current.file, report);
         setBatch((b) => (duplicate ? { ...b, duplicates: b.duplicates + 1 } : { ...b, created: b.created + 1 }));
-        if (!duplicate) client.invalidateQueries({ queryKey: statusQuery.queryKey });
+        if (!duplicate)
+          client.invalidateQueries({ queryKey: current.send === sendPhoto ? statusQuery.queryKey : ["drive"] });
       } catch {
         setBatch((b) => ({ ...b, failed: [...b.failed, current] }));
       }
-      report(current.size);
+      report(current.file.size);
     }
     running.current--;
   }, [client]);
 
-  const add = useCallback(
-    (files: File[]) => {
-      const accepted = files.filter((file) => EXTENSIONS.some((extension) => file.name.toLowerCase().endsWith(extension)));
-      if (files.length === 0) return;
+  const enqueue = useCallback(
+    (accepted: Job[], skipped: number) => {
+      if (accepted.length + skipped === 0) return;
 
-      const bytes = accepted.reduce((sum, file) => sum + file.size, 0);
+      const bytes = accepted.reduce((sum, job) => sum + job.file.size, 0);
       setBatch((previous) => {
         const base = finishedCount(previous) < previous.total ? previous : EMPTY;
         return {
           ...base,
           total: base.total + accepted.length,
           totalBytes: base.totalBytes + bytes,
-          skipped: base.skipped + files.length - accepted.length,
+          skipped: base.skipped + skipped,
         };
       });
       queue.current.push(...accepted);
       for (let n = running.current; n < Math.min(PARALLEL, queue.current.length + running.current); n++) void work();
     },
     [work],
+  );
+  const add = useCallback(
+    (files: File[]) => {
+      const photos = files.filter(isPhoto);
+      enqueue(
+        photos.map((file) => ({ file, send: sendPhoto })),
+        files.length - photos.length,
+      );
+    },
+    [enqueue],
+  );
+  const addToDrive = useCallback(
+    (files: File[], parentId: string | null) =>
+      enqueue(
+        files.map((file) => ({ file, send: sendToDrive(parentId) })),
+        0,
+      ),
+    [enqueue],
   );
 
   useEffect(() => {
@@ -106,7 +141,8 @@ export function useUploads() {
     visible: batch.total > 0 || batch.skipped > 0,
     finished: finishedCount(batch),
     add,
-    retry: () => add(batch.failed),
+    addToDrive,
+    retry: () => enqueue(batch.failed, 0),
     dismiss: () => setBatch(EMPTY),
   };
 }

@@ -125,6 +125,34 @@ export async function makeImages(
   return { width: result?.width ?? 0, height: result?.height ?? 0 };
 }
 
+const RAW = { ...OPTIONS, encoding: "buffer" as const };
+
+/** Membaca gambar sebagai piksel RGB, untuk dianalisis. */
+export async function readPixels(path: string, filter = "null") {
+  const { stdout } = await run(
+    "ffmpeg",
+    ["-v", "error", "-nostdin", "-i", path, "-vf", filter, "-frames:v", "1", "-pix_fmt", "rgb24", "-f", "image2pipe", "-c:v", "ppm", "-"],
+    RAW,
+  );
+  // Kepala PPM: "P6\nlebar tinggi\n255\n", lalu pikselnya.
+  const header = /^P6\s+(\d+)\s+(\d+)\s+255\s/.exec(stdout.toString("latin1", 0, 64));
+  if (!header) throw new Error("Gambar tidak bisa dibaca");
+  return { width: Number(header[1]), height: Number(header[2]), data: stdout.subarray(header[0].length) };
+}
+
+/** Potongan persegi di sekitar wajah, sedikit lebih lebar dari wajahnya. */
+export async function cropFace(path: string, box: { x: number; y: number; width: number; height: number }) {
+  const side = `min(min(iw,ih),1.6*max(${box.width}*iw,${box.height}*ih))`;
+  const from = (center: number, size: "iw" | "ih") => `max(0,min(${size}-out_w,${center}*${size}-out_w/2))`;
+  const crop = `crop=w='${side}':h='${side}':x='${from(box.x + box.width / 2, "iw")}':y='${from(box.y + box.height / 2, "ih")}'`;
+  const { stdout } = await run(
+    "ffmpeg",
+    ["-v", "error", "-nostdin", "-i", path, "-vf", `${crop},scale=256:256`, "-frames:v", "1", "-f", "webp", "-"],
+    RAW,
+  );
+  return stdout;
+}
+
 export async function makeVideo(input: string, output: string): Promise<void> {
   await mkdir(dirname(output), { recursive: true });
   const info = await probe(input);

@@ -8,6 +8,34 @@
       "when": 1797720758508,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797723073077,
+      "tag": "0001_live_photo",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797724080941,
+      "tag": "0002_library_drive_share",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797725625817,
+      "tag": "0003_ai",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797756869742,
+      "tag": "0004_drop_embeddings",
+      "breakpoints": true
     }
   ]
 }
