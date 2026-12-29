@@ -14,8 +14,8 @@ const toWeb = (incoming: IncomingMessage) =>
   });
 
 /**
- * API menjadi satu-satunya pintu masuk, lalu halaman web diteruskan ke Next.js.
- * Arah sebaliknya tidak bisa dipakai, karena Next.js memotong body di atas 10 MB.
+ * The API is the only entry point, and web pages are forwarded to Next.js.
+ * The other way around doesn't work, because Next.js truncates bodies over 10 MB.
  */
 export function webProxy(incoming: IncomingMessage, outgoing: ServerResponse, next: () => void): void {
   if (isApi(incoming.url)) return next();
@@ -27,13 +27,13 @@ export function webProxy(incoming: IncomingMessage, outgoing: ServerResponse, ne
   });
   upstream.on("error", () => {
     if (outgoing.headersSent) return void outgoing.destroy();
-    outgoing.writeHead(502, { "Content-Type": "text/plain; charset=utf-8" }).end("Halaman web belum siap. Muat ulang sebentar lagi.");
+    outgoing.writeHead(502, { "Content-Type": "text/plain; charset=utf-8" }).end("The web page isn't ready yet. Reload in a moment.");
   });
   outgoing.on("close", () => upstream.destroy());
   incoming.pipe(upstream);
 }
 
-/** Meneruskan WebSocket, yang dipakai Next.js untuk memuat ulang halaman saat development. */
+/** Forwards WebSocket, which Next.js uses to reload the page during development. */
 export function proxyWebSockets(server: Server): void {
   server.on("upgrade", (incoming: IncomingMessage, socket: Duplex, head: Buffer) => {
     const upstream = toWeb(incoming);

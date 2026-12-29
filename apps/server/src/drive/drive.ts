@@ -16,7 +16,7 @@ type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Reader = typeof db | Transaction;
 type Node = typeof driveNodes.$inferSelect;
 
-/** Database dan folder di disk diubah bergantian, supaya isinya selalu sama. */
+/** The database and the folders on disk are changed in turn, so their contents always match. */
 function exclusively<T>(work: (tx: Transaction) => Promise<T>): Promise<T> {
   return db.transaction(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('nimbus-drive'))`);
@@ -24,7 +24,7 @@ function exclusively<T>(work: (tx: Transaction) => Promise<T>): Promise<T> {
   });
 }
 
-/** Item ini dan semua folder di atasnya, dari yang paling luar. */
+/** This item and all the folders above it, from the outermost. */
 async function lineage(reader: Reader, id: string): Promise<Node[]> {
   const chain: Node[] = [];
   for (let next: string | null = id; next;) {
@@ -88,7 +88,7 @@ function readNodes(condition: SQL | undefined, ...order: SQL[]): Promise<DriveNo
       size: driveNodes.size,
       updatedAt: sql<string>`${driveNodes.updatedAt}`.mapWith((value) => new Date(value).toISOString()),
       deletedAt: sql<string | null>`${driveNodes.deletedAt}`.mapWith((value) => new Date(value).toISOString()),
-      // Nama tabel ditulis langsung, karena Drizzle menghapusnya dari kolom di dalam select.
+      // The table name is written out directly, because Drizzle strips it from columns inside a select.
       shared: sql<boolean>`exists (select 1 from shared_links s where s.node_id = drive_nodes.id and s.expires_at > now())`,
     })
     .from(driveNodes)
@@ -107,7 +107,7 @@ export async function listFolder(ownerId: string, id: string | null): Promise<Dr
 export const listTrash = (ownerId: string) =>
   readNodes(and(eq(driveNodes.ownerId, ownerId), isNotNull(driveNodes.deletedAt)), desc(driveNodes.deletedAt));
 
-/** Semua file di dalam satu folder, dengan path relatif untuk ZIP. */
+/** All the files inside one folder, with relative paths for the ZIP. */
 export async function filesInside(folder: Node, path: string, prefix = ""): Promise<{ path: string; name: string }[]> {
   const children = await db.select().from(driveNodes).where(inFolder(folder.ownerId, folder.id));
   const nested = children.map((child) =>
@@ -130,12 +130,12 @@ async function addFolder(tx: Transaction, ownerId: string, parentId: string | nu
 
 export function createFolder(ownerId: string, parentId: string | null, name: string): Promise<{ id: string }> {
   return exclusively(async (tx) => {
-    if (await findByName(tx, ownerId, parentId, name)) throw new ConflictException("Nama sudah dipakai");
+    if (await findByName(tx, ownerId, parentId, name)) throw new ConflictException("That name is already used");
     return { id: await addFolder(tx, ownerId, parentId, name) };
   });
 }
 
-/** Mengganti nama, memindahkan, atau keduanya. */
+/** Renames, moves, or both. */
 export function moveNode(
   ownerId: string,
   id: string,
@@ -149,9 +149,9 @@ export function moveNode(
 
     const target = await locateFolder(ownerId, parentId, tx);
     if (target.chain.some((folder) => folder.id === id))
-      throw new BadRequestException("Folder tidak bisa dipindah ke dalam dirinya sendiri");
+      throw new BadRequestException("A folder can't be moved into itself");
     const same = await findByName(tx, ownerId, parentId, name);
-    if (same && same.id !== id) throw new ConflictException("Nama sudah dipakai");
+    if (same && same.id !== id) throw new ConflictException("That name is already used");
 
     await tx.update(driveNodes).set({ name, parentId }).where(eq(driveNodes.id, id));
     await rename(path, join(target.path, name));
@@ -172,7 +172,7 @@ export function restoreNode(ownerId: string, id: string): Promise<void> {
   return exclusively(async (tx) => {
     const { node, path } = await locate(ownerId, id, tx);
     if (!node.deletedAt) throw new NotFoundException();
-    // Kalau folder asalnya sudah tidak ada, item kembali ke folder paling luar.
+    // If the original folder no longer exists, the item goes back to the top-level folder.
     const parent = await locateFolder(ownerId, node.parentId, tx).catch(() => null);
     const parentId = parent ? node.parentId : null;
     const name = await freeName(tx, ownerId, parentId, node.name);
@@ -189,14 +189,14 @@ async function purge(condition: SQL | undefined): Promise<void> {
       .from(driveNodes)
       .where(and(isNotNull(driveNodes.deletedAt), condition));
     for (const { id } of doomed) {
-      // Filenya dihapus dulu. Kalau terkunci (Windows), itemnya tetap di Sampah dan dicoba lagi pada pembersihan berikutnya.
+      // The file is deleted first. If it is locked (Windows), the item stays in the Trash and is retried on the next cleanup.
       try {
         await rm(join(config.driveTrashDir, id), { recursive: true, force: true });
       } catch (error) {
-        console.error(`Item Sampah tidak bisa dihapus, dicoba lagi nanti: ${id}`, error);
+        console.error(`Trash item couldn't be deleted, will retry later: ${id}`, error);
         continue;
       }
-      // Item di dalam folder ini yang sudah lebih dulu di Sampah punya filenya sendiri di sana, jadi jangan ikut terhapus cascade.
+      // Items inside this folder that were already in the Trash have their own files there, so the cascade must not delete them.
       await tx.execute(sql`
         WITH RECURSIVE inside AS (
           SELECT id FROM drive_nodes WHERE parent_id = ${id}
@@ -215,7 +215,7 @@ export const purgeNode = (ownerId: string, id: string) =>
 export const emptyDriveTrash = (ownerId: string) => purge(eq(driveNodes.ownerId, ownerId));
 export const purgeExpiredNodes = (before: Date) => purge(lt(driveNodes.deletedAt, before));
 
-// Upload yang bisa dilanjutkan: file dikirim per potong, dan posisi terakhirnya adalah ukuran file sementara.
+// A resumable upload: the file is sent in chunks, and the last position is the size of the temporary file.
 
 type Upload = { ownerId: string; parentId: string | null; folders: string[]; name: string; size: number };
 
@@ -228,7 +228,7 @@ async function readUpload(ownerId: string, id: string): Promise<Upload & { offse
     const upload: Upload = JSON.parse(await readFile(infoPath(id), "utf8"));
     if (upload.ownerId === ownerId) return { ...upload, offset: (await stat(partPath(id))).size };
   } catch {
-    // Sudah selesai, kedaluwarsa, atau tidak pernah ada.
+    // Already finished, expired, or never existed.
   }
   throw new NotFoundException();
 }
@@ -246,17 +246,17 @@ export async function startUpload(upload: Upload): Promise<{ id: string; done: b
 export const uploadOffset = async (ownerId: string, id: string) => ({ offset: (await readUpload(ownerId, id)).offset });
 
 export async function appendUpload(ownerId: string, id: string, offset: number, body: Readable) {
-  if (busy.has(id)) throw new ConflictException("Potongan sebelumnya masih diproses");
+  if (busy.has(id)) throw new ConflictException("The previous chunk is still being processed");
   busy.add(id);
   try {
     const upload = await readUpload(ownerId, id);
-    if (offset !== upload.offset) throw new ConflictException("Posisi upload tidak cocok");
+    if (offset !== upload.offset) throw new ConflictException("The upload position doesn't match");
     await pipeline(body, createWriteStream(partPath(id), { flags: "a" }));
 
     const { size } = await stat(partPath(id));
     if (size > upload.size) {
       await truncate(partPath(id), offset);
-      throw new BadRequestException("File lebih besar dari yang didaftarkan");
+      throw new BadRequestException("The file is larger than what was registered");
     }
     if (size === upload.size) await finishUpload(id, upload);
     return { offset: size, done: size === upload.size };
@@ -325,7 +325,7 @@ const TEXT_EXTENSIONS = new Set([
   ".srt",
 ]);
 
-/** Jenis yang aman dibuka di browser. HTML dan SVG tidak pernah dijalankan sebagai halaman. */
+/** Types that are safe to open in the browser. HTML and SVG are never run as a page. */
 export function inlineType(name: string): string | null {
   const extension = extname(name).toLowerCase();
   return TEXT_EXTENSIONS.has(extension) ? "text/plain; charset=utf-8" : (INLINE_TYPES[extension] ?? null);

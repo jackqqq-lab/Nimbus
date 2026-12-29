@@ -11,7 +11,7 @@ const pending = new Set<string>();
 
 type Address = Record<string, string | undefined>;
 
-/** "Bandung, Jawa Barat": tempat terkecil yang dikenal, lalu provinsinya. */
+/** "Bandung, Jawa Barat": the smallest known place, then its province. */
 function describe(address: Address): string {
   const area =
     address.city ?? address.town ?? address.village ?? address.municipality ?? address.county ?? address.suburb;
@@ -20,7 +20,7 @@ function describe(address: Address): string {
 
 async function lookup(latitude: number, longitude: number): Promise<string | null> {
   const url = `${ENDPOINT}?format=jsonv2&zoom=12&accept-language=id&lat=${latitude}&lon=${longitude}`;
-  // Hanya koordinat yang dikirim, dengan nama klien umum.
+  // Only the coordinates are sent, with a generic client name.
   const response = await fetch(url, { headers: { "User-Agent": "Nimbus-photo-library" }, signal: AbortSignal.timeout(10_000) });
   if (!response.ok) return null;
   const body = (await response.json()) as { address?: Address };
@@ -28,8 +28,8 @@ async function lookup(latitude: number, longitude: number): Promise<string | nul
 }
 
 /**
- * Mencari nama tempat di latar belakang dan menyimpannya, supaya permintaan berikutnya langsung mendapat jawaban.
- * Gagal (tanpa internet, dibatasi) berarti dicoba lagi lain kali.
+ * Looks up the place name in the background and stores it, so the next request gets the answer right away.
+ * Failing (no internet, rate limited) means it is retried another time.
  */
 export function resolvePlace(assetId: string, latitude: number, longitude: number): void {
   if (pending.has(assetId)) return;

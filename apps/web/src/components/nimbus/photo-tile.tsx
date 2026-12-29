@@ -20,21 +20,21 @@ type Props = {
   asset: TimelineAsset | undefined;
   view: LibraryView;
   selected: boolean;
-  /** Ada foto yang terpilih: ketuk di layar sentuh ikut memilih, bukan membuka. */
+  /** Some photos are selected: tapping on a touch screen selects instead of opening. */
   selecting: boolean;
-  /** Thumbnail kecil: tanda dan tombolnya disembunyikan supaya fotonya tetap terlihat. */
+  /** Small thumbnail: the badges and buttons are hidden so the photo stays visible. */
   compact: boolean;
   position: Position;
-  /** Pengendali terbaru dari Timeline lewat ref, supaya tile tidak digambar ulang tiap Timeline berubah. */
+  /** The latest handlers from Timeline via a ref, so tiles aren't redrawn every time Timeline changes. */
   actions: RefObject<TileActions>;
 };
 
 export type TileActions = {
-  /** Ctrl+klik menambah atau mencabut satu, Shift+klik memilih rentang. */
+  /** Ctrl+click adds or removes one, Shift+click selects a range. */
   select: (position: Position, id: string, mode: SelectMode) => void;
-  /** Klik membuka penampil. `info` membukanya dengan panel info. */
+  /** Click opens the viewer. `info` opens it with the info panel. */
   open: (position: Position, info?: boolean) => void;
-  /** Klik kanan saat ada yang terpilih: menu untuk seluruh pilihan. */
+  /** Right-click while something is selected: the menu for the whole selection. */
   selectionMenu: (id: string, point: Point) => void;
 };
 
@@ -43,7 +43,7 @@ function PhotoTileBase({ asset, ...props }: Props) {
   return <LoadedTile asset={asset} {...props} />;
 }
 
-/** Hanya digambar ulang bila datanya berubah: grid memuat ratusan tile. */
+/** Only redrawn when its data changes: the grid holds hundreds of tiles. */
 export const PhotoTile = memo(
   PhotoTileBase,
   (a, b) =>
@@ -63,7 +63,7 @@ function LoadedTile({ asset, view, selected, selecting, compact, position, actio
   const t = useTranslations();
   const locale = useLocale();
   const autoplay = liveAutoplay.use() === "on";
-  // Video diputar sebagai pratinjau dengan cara yang sama seperti Live Photo.
+  // A video is played as a preview the same way as a Live Photo.
   const live = useLivePress(asset.liveVideoId !== null || asset.kind === "video", { hover: true });
   const { run } = useLibraryAction();
   const [menu, setMenu] = useState<Point | null>(null);
@@ -89,7 +89,7 @@ function LoadedTile({ asset, view, selected, selecting, compact, position, actio
         type="button"
         onClick={(event) => {
           if (live.consumeHold()) return;
-          // Klik biasa membuka. Ctrl atau Shift memulai mode pilih, dan di dalam mode pilih klik biasa ikut memilih.
+          // A plain click opens. Ctrl or Shift starts select mode, and in select mode a plain click selects too.
           if (event.shiftKey) return onSelect("range");
           if (event.ctrlKey || event.metaKey || selecting) return onSelect("toggle");
           onOpen();
@@ -97,7 +97,7 @@ function LoadedTile({ asset, view, selected, selecting, compact, position, actio
         aria-pressed={selected}
         className="absolute inset-0 size-full select-none -outline-offset-2 [-webkit-touch-callout:none]"
       >
-        {/* Thumbnail sudah berukuran pas dan butuh cookie login, jadi tidak lewat next/image. Saat terpilih, fotonya mengecil. */}
+        {/* The thumbnail is already the right size and needs the login cookie, so it doesn't go through next/image. When selected, the photo shrinks. */}
         <span
           className={`absolute inset-0 block overflow-hidden rounded-thumb transition-transform duration-150 ${
             selected ? "scale-[0.86] ring-3 ring-accent" : ""

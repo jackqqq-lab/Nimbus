@@ -23,7 +23,7 @@ import { readText } from "../http.js";
 import { enqueueImport } from "../queue.js";
 import { icloudState, saveIcloudSettings } from "./icloud.js";
 
-/** Tidak membuat antrian kedua kalau impor yang sama masih berjalan. */
+/** Doesn't make a second queue entry if the same import is still running. */
 export async function requestImport(
   boss: PgBoss,
   ownerId: string,
@@ -62,14 +62,14 @@ export class ImportsController {
   @HttpCode(202)
   @Post("folder")
   async folder(@CurrentUser() user: User, @Body("path") input: unknown) {
-    // Windows menyalin path dengan tanda kutip lewat "Copy as path".
-    const path = normalize(readText(input, "Lokasi", 1000).replace(/^"(.*)"$/, "$1"));
-    if (!isAbsolute(path)) throw new BadRequestException("Tulis lokasi lengkapnya, misalnya D:\\Unduhan");
+    // Windows copies a path with quotes through "Copy as path".
+    const path = normalize(readText(input, "Location", 1000).replace(/^"(.*)"$/, "$1"));
+    if (!isAbsolute(path)) throw new BadRequestException("Enter the full location, for example D:\\Downloads");
     if (!(await requestImport(this.boss, user.id, "folder", path)))
-      throw new ConflictException("Impor ini masih berjalan");
+      throw new ConflictException("This import is still running");
   }
 
-  /** File yang sudah masuk tetap disimpan. Worker berhenti setelah membaca status ini. */
+  /** Files that were already imported are kept. The worker stops after reading this status. */
   @HttpCode(204)
   @Post(":id/cancel")
   async cancel(@CurrentUser() user: User, @Param("id", ParseUUIDPipe) id: string) {
@@ -80,7 +80,7 @@ export class ImportsController {
         and(eq(importRuns.id, id), eq(importRuns.ownerId, user.id), inArray(importRuns.status, ["queued", "running"])),
       )
       .returning({ id: importRuns.id });
-    if (cancelled.length === 0) throw new ConflictException("Impor ini sudah tidak berjalan");
+    if (cancelled.length === 0) throw new ConflictException("This import is no longer running");
   }
 
   @Get("icloud")
@@ -92,13 +92,13 @@ export class ImportsController {
   @Put("icloud")
   async saveIcloud(@Body() body: Record<string, unknown>) {
     const username = readText(body.username, "Email Apple").toLowerCase();
-    if (!/^[\w.+][\w.+-]*@[\w-]+(\.[\w-]+)+$/.test(username)) throw new BadRequestException("Email Apple tidak valid");
+    if (!/^[\w.+][\w.+-]*@[\w-]+(\.[\w-]+)+$/.test(username)) throw new BadRequestException("Invalid Apple email");
     await saveIcloudSettings({ username, enabled: body.enabled === true });
   }
 
   @HttpCode(202)
   @Post("icloud")
   async runIcloud(@CurrentUser() user: User) {
-    if (!(await requestImport(this.boss, user.id, "icloud"))) throw new ConflictException("Impor ini masih berjalan");
+    if (!(await requestImport(this.boss, user.id, "icloud"))) throw new ConflictException("This import is still running");
   }
 }

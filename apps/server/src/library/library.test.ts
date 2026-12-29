@@ -5,8 +5,8 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 
 process.env.DATA_DIR ??= tmpdir();
-// Tes ini menulis ke database sungguhan, jadi hanya jalan di database khusus tes.
-const skip = process.env.PGDATABASE?.endsWith("_test") ? false : "set PGDATABASE=nimbus_test dan DATA_DIR sementara";
+// This test writes to a real database, so it only runs on a dedicated test database.
+const skip = process.env.PGDATABASE?.endsWith("_test") ? false : "set PGDATABASE=nimbus_test and a temporary DATA_DIR";
 
 const { db, pool } = await import("../db/client.js");
 const { assets, importedFiles, users } = await import("../db/schema.js");
@@ -16,7 +16,7 @@ const { eq } = await import("drizzle-orm");
 
 after(() => pool.end());
 
-test("menghapus permanen foto iCloud juga melupakan catatan impornya, supaya bisa diimpor lagi", { skip }, async () => {
+test("permanently deleting an iCloud photo also forgets its import record, so it can be imported again", { skip }, async () => {
   const [owner] = await db
     .insert(users)
     .values({ email: `${crypto.randomUUID()}@tes`, passwordHash: "x" })
@@ -55,7 +55,7 @@ const exists = (path: string) => readFile(path).then(
   (error: NodeJS.ErrnoException) => error.code !== "ENOENT",
 );
 
-test("satu file yang tidak bisa dihapus tidak menghentikan penghapusan permanen yang lain", { skip }, async () => {
+test("one file that can't be deleted doesn't stop the rest of a permanent delete", { skip }, async () => {
   const [owner] = await db
     .insert(users)
     .values({ email: `${crypto.randomUUID()}@tes`, passwordHash: "x" })
@@ -63,11 +63,11 @@ test("satu file yang tidak bisa dihapus tidak menghentikan penghapusan permanen 
   const ownerId = owner!.id;
   const folder = await mkdtemp(join(tmpdir(), "nimbus-"));
 
-  // Folder berisi file tidak bisa dihapus `rm` biasa, jadi gagalnya sama seperti file yang dikunci.
-  const stuck = join(folder, "terkunci.jpg");
+  // A folder containing a file can't be deleted by a plain `rm`, so it fails the same way as a locked file.
+  const stuck = join(folder, "locked.jpg");
   await mkdir(stuck);
   await writeFile(join(stuck, "isi"), "x");
-  const fine = join(folder, "biasa.jpg");
+  const fine = join(folder, "regular.jpg");
   await writeFile(fine, "x");
 
   const rows = [

@@ -1,24 +1,24 @@
 import type { Model } from "./models.js";
 import { normalize } from "./vector.js";
 
-/** Piksel RGB tanpa jeda antarbaris. */
+/** RGB pixels with no padding between rows. */
 export type Pixels = { data: Uint8Array; width: number; height: number };
 
 type Point = [number, number];
 type Candidate = { score: number; x1: number; y1: number; x2: number; y2: number; points: Point[] };
 
-/** Posisi dan ukuran kotak ditulis 0 sampai 1, relatif terhadap gambar. */
+/** The box position and size are written 0 to 1, relative to the image. */
 export type Face = { x: number; y: number; width: number; height: number; score: number; embedding: Float32Array };
 
 export const DETECTION_SIZE = 640;
 const STRIDES = [8, 16, 32];
 const MIN_SCORE = 0.7;
 const MAX_OVERLAP = 0.4;
-// Wajah yang lebih kecil dari ini, dalam piksel preview, terlalu buram untuk dikenali.
+// Faces smaller than this, in preview pixels, are too blurry to recognize.
 const MIN_FACE = 48;
 
 const FACE_SIZE = 112;
-// Letak mata, hidung, dan ujung bibir yang diharapkan model pengenal wajah.
+// The positions of the eyes, nose, and mouth corners that the face recognition model expects.
 const TEMPLATE: Point[] = [
   [38.2946, 51.6963],
   [73.5318, 51.5014],
@@ -77,7 +77,7 @@ async function detect(model: Model, { data }: Pixels): Promise<Candidate[]> {
   return kept;
 }
 
-/** Memutar dan mengecilkan wajah supaya mata, hidung, dan bibirnya jatuh di posisi TEMPLATE. */
+/** Rotates and shrinks the face so its eyes, nose, and mouth land at the TEMPLATE positions. */
 function align({ data, width, height }: Pixels, points: Point[]): Float32Array {
   const mean = (list: Point[], axis: 0 | 1) => list.reduce((sum, point) => sum + point[axis], 0) / list.length;
   const [fromX, fromY, toX, toY] = [mean(TEMPLATE, 0), mean(TEMPLATE, 1), mean(points, 0), mean(points, 1)];
@@ -113,7 +113,7 @@ function align({ data, width, height }: Pixels, points: Point[]): Float32Array {
   return output;
 }
 
-/** `small` adalah gambar yang sama, dikecilkan ke pojok kiri atas kotak DETECTION_SIZE. */
+/** `small` is the same image, shrunk into the top-left corner of the DETECTION_SIZE box. */
 export async function findFaces(
   models: { detection: Model; recognition: Model },
   small: Pixels,

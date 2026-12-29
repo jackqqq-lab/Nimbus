@@ -38,7 +38,7 @@ import { ZoomableImage } from "./zoomable-image";
 type Props = {
   filter: string;
   view: LibraryView;
-  /** Buka dengan panel info, misalnya dari menu "Info" di grid. */
+  /** Open with the info panel, for example from the "Info" menu in the grid. */
   initialInfo?: boolean;
   position: Position;
   months: MonthInfo[];
@@ -46,13 +46,13 @@ type Props = {
   onClose: () => void;
 };
 
-/** Berapa foto di kiri dan kanan yang tampil di deretan bawah. */
+/** How many photos on the left and right are shown in the bottom strip. */
 const STRIP_REACH = 26;
-// Deretan thumbnail rapat seperti iCloud: irisan sempit, dan foto yang dilihat lebih lebar.
+// A tight thumbnail strip like iCloud: narrow slices, with the photo being viewed wider.
 const THUMB = 28;
 const THUMB_CURRENT = 48;
 const THUMB_GAP = 2;
-/** Bagian lebar area foto, dari tepi kiri atau kanan, tempat panah muncul. */
+/** The fraction of the photo area's width, from the left or right edge, where the arrow appears. */
 const EDGE = 0.18;
 
 const key = ({ month, offset }: Position) => `${month}:${offset}`;
@@ -68,8 +68,8 @@ function around(months: MonthInfo[], position: Position, step: -1 | 1): Position
 }
 
 /**
- * Video yang sedang dilihat. Saat berganti, video lama dihentikan dan sumbernya dilepas: elemen yang sekadar
- * dibuang dari halaman bisa tetap bersuara sampai browser membersihkannya, sehingga video bertumpuk.
+ * The video being viewed. When it changes, the old video is stopped and its source released: an element that is merely
+ * removed from the page can keep playing sound until the browser cleans it up, so videos would pile up.
  */
 function StageVideo({ id, onPrevious, onNext }: { id: string; onPrevious: () => void; onNext: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
@@ -77,7 +77,7 @@ function StageVideo({ id, onPrevious, onNext }: { id: string; onPrevious: () => 
   const last = useRef(0);
   const go = useRef({ onPrevious, onNext });
   go.current = { onPrevious, onNext };
-  // Scroll di atas video juga pindah foto, seperti di atas gambar. Jeda menahan sisa gerakan trackpad.
+  // Scrolling over a video also switches photos, like over an image. The pause absorbs the tail of a trackpad gesture.
   useEffect(() => {
     const element = box.current;
     const onWheel = (event: WheelEvent) => {
@@ -94,7 +94,7 @@ function StageVideo({ id, onPrevious, onNext }: { id: string; onPrevious: () => 
   useEffect(() => {
     const element = video.current;
     if (!element) return;
-    // Tidak diputar otomatis: video yang berpindah-pindah tidak ikut berbunyi, dan pengguna menekan putar sendiri.
+    // Not autoplayed: videos that keep switching shouldn't all make sound, and the user presses play themselves.
     element.src = assetUrl(id, "video");
     return () => {
       element.pause();
@@ -116,7 +116,7 @@ export function PhotoViewer({ filter, view, initialInfo = false, position, month
   const locale = useLocale();
   const element = useRef<HTMLDialogElement>(null);
   const { run, runAsync } = useLibraryAction();
-  // Fotonya dikunci saat dialog atau menu dibuka: selama impor berjalan, isi posisi ini bisa bergeser ke foto lain.
+  // The photo is pinned when a dialog or menu opens: while an import runs, what sits at this position can shift to another photo.
   const [dialog, setDialog] = useState<{ kind: "purge" | "share" | "trash"; asset: TimelineAsset } | null>(null);
   const [menu, setMenu] = useState<{ point: Point; asset: TimelineAsset } | null>(null);
   const [showInfo, setShowInfo] = useState(initialInfo);
@@ -132,7 +132,7 @@ export function PhotoViewer({ filter, view, initialInfo = false, position, month
   );
   const before = strip.findIndex((item) => key(item) === key(position));
 
-  // Isi tiap bulan yang dibutuhkan deretan bawah dimuat sekaligus dan dipakai bersama timeline.
+  // The contents of every month the bottom strip needs are loaded together and shared with the timeline.
   const monthsNeeded = [...new Set(strip.map((item) => item.month))];
   const loaded = useQueries({ queries: monthsNeeded.map((month) => monthQuery(filter, month)) });
   const assetAt = (item: Position | null) =>
@@ -148,7 +148,7 @@ export function PhotoViewer({ filter, view, initialInfo = false, position, month
   const { data: detail } = useQuery({
     ...detailQuery(asset?.id ?? ""),
     enabled: asset !== undefined,
-    // Nama tempat dicari server di latar belakang, jadi tanyakan lagi sebentar kemudian.
+    // The server looks up the place name in the background, so ask again shortly.
     refetchInterval: (query) =>
       query.state.data?.place === null && query.state.data.latitude !== null && query.state.dataUpdateCount < 5 ? 3000 : false,
   });
@@ -160,7 +160,7 @@ export function PhotoViewer({ filter, view, initialInfo = false, position, month
   const act = (action: LibraryAction) => {
     if (!asset) return;
     run({ action, ids: [asset.id] });
-    // Item yang tetap ada di daftar ini tidak perlu menutup penampil.
+    // An item that stays in this list doesn't need to close the viewer.
     if (action !== "favorite" && !(action === "unfavorite" && view !== "favorites")) onClose();
   };
 
@@ -172,7 +172,7 @@ export function PhotoViewer({ filter, view, initialInfo = false, position, month
     };
   }, []);
 
-  // Muat foto di kiri dan kanan lebih dulu supaya perpindahannya terasa langsung.
+  // Load the photos on the left and right first so moving to them feels instant.
   const previousAsset = assetAt(previous);
   const nextAsset = assetAt(next);
   useEffect(() => {
@@ -185,7 +185,7 @@ export function PhotoViewer({ filter, view, initialInfo = false, position, month
   const place = detail?.place || null;
 
   const trash = view === "trash";
-  // Tombol yang selalu terlihat di kanan atas, dan yang masuk ke menu "Lainnya".
+  // The buttons that are always visible at the top right, and the ones that go into the "More" menu.
   const main =
     asset &&
     (trash
@@ -193,7 +193,7 @@ export function PhotoViewer({ filter, view, initialInfo = false, position, month
           { label: "actions.restore", icon: RotateCcw, onClick: () => act("restore") },
           { label: "actions.purge", icon: Trash2, onClick: () => setDialog({ kind: "purge", asset }) },
         ]
-      : // Yang disembunyikan tidak bisa dibagikan atau difavoritkan.
+      : // Hidden items can't be shared or favorited.
         asset.isArchived
         ? []
         : [
@@ -217,7 +217,7 @@ export function PhotoViewer({ filter, view, initialInfo = false, position, month
       }}
       onClick={(event) => event.target === event.currentTarget && !full && onClose()}
       onKeyDown={(event) => {
-        // Panah di dalam video dipakai untuk maju dan mundur.
+        // Arrow keys inside a video are used to seek.
         if (event.target instanceof HTMLVideoElement) return;
         if (event.key === "ArrowLeft") goPrevious();
         if (event.key === "ArrowRight") goNext();
@@ -238,7 +238,7 @@ export function PhotoViewer({ filter, view, initialInfo = false, position, month
             : "size-full border-border md:h-[min(860px,92dvh)] md:w-[min(1180px,94vw)] md:rounded-2xl md:border"
         }`}
       >
-        {/* Mode penuh: bilah atas hanya muncul saat kursor di bagian atas. */}
+        {/* Full mode: the top bar only appears when the pointer is at the top. */}
         <div
           onPointerEnter={() => setChrome(true)}
           onPointerLeave={() => setChrome(false)}
@@ -411,7 +411,7 @@ export function PhotoViewer({ filter, view, initialInfo = false, position, month
           {showInfo && asset && <InfoPanel key={`info:${asset.id}`} asset={asset} />}
         </div>
 
-        {/* Deretan foto di sekitarnya, foto yang sedang dilihat selalu di tengah. */}
+        {/* The strip of nearby photos, with the photo being viewed always in the middle. */}
         {!full && (
           <nav aria-label={t("viewer.nearby")} className="relative h-[72px] shrink-0 overflow-hidden border-t border-border">
             <ul

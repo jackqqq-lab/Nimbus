@@ -11,7 +11,7 @@ import { applyAction, cameras, deleteFailed, emptyTrash, mapPoints, memories, st
 export class LibraryController {
   constructor(@Inject(AuthService) private readonly auth: AuthService) {}
 
-  /** Hapus permanen selalu meminta password, supaya sesi yang tertinggal terbuka tidak bisa menghapus semuanya. */
+  /** Permanent delete always asks for the password, so a session left open can't delete everything. */
   private confirm(user: User, password: unknown) {
     return this.auth.confirmPassword(user.id, typeof password === "string" ? password : "");
   }
@@ -28,7 +28,7 @@ export class LibraryController {
     return applyAction(user.id, action, readIds(ids));
   }
 
-  /** Dipanggil lewat form biasa, supaya browser menyimpan unduhannya langsung ke disk. */
+  /** Called through a regular form, so the browser saves the download straight to disk. */
   @Post("zip")
   async zip(@CurrentUser() user: User, @Body("ids") ids: unknown, @Res() response: Response) {
     sendZip(response, "Nimbus.zip", await originalFiles(user.id, readIds(ids)));
@@ -50,7 +50,7 @@ export class LibraryController {
   @Get("memories")
   memories(@CurrentUser() user: User, @Query("today") today: unknown) {
     if (typeof today !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(today))
-      throw new BadRequestException("Tanggal tidak valid");
+      throw new BadRequestException("Invalid date");
     return memories(user.id, today);
   }
 

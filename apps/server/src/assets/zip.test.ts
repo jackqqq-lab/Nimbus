@@ -12,9 +12,9 @@ import express from "express";
 process.env.DATA_DIR ??= tmpdir();
 const { sendZip } = await import("./zip.js");
 
-test("unduhan ZIP yang dibatalkan menutup semua file yang sedang dibaca", async () => {
+test("a cancelled ZIP download closes every file being read", async () => {
   const folder = await mkdtemp(join(tmpdir(), "nimbus-"));
-  const big = join(folder, "besar.bin");
+  const big = join(folder, "large.bin");
   await writeFile(big, Buffer.alloc(40 * 1024 * 1024));
 
   const opened: ReadStream[] = [];
@@ -26,7 +26,7 @@ test("unduhan ZIP yang dibatalkan menutup semua file yang sedang dibaca", async 
   }) as typeof original;
   syncBuiltinESMExports();
 
-  const app = express().get("/", (_request, response) => sendZip(response, "a.zip", [{ path: big, name: "besar.bin" }]));
+  const app = express().get("/", (_request, response) => sendZip(response, "a.zip", [{ path: big, name: "large.bin" }]));
   const server = app.listen(0);
   try {
     await new Promise<void>((resolve) => {
@@ -41,7 +41,7 @@ test("unduhan ZIP yang dibatalkan menutup semua file yang sedang dibaca", async 
     for (let waited = 0; waited < 2000 && !opened.every((stream) => stream.destroyed); waited += 50)
       await new Promise((done) => setTimeout(done, 50));
 
-    assert.ok(opened.length > 0, "file harus sempat dibuka");
+    assert.ok(opened.length > 0, "the file must have been opened");
     assert.deepEqual(
       opened.map((stream) => stream.destroyed),
       opened.map(() => true),
@@ -54,9 +54,9 @@ test("unduhan ZIP yang dibatalkan menutup semua file yang sedang dibaca", async 
   }
 });
 
-test("unduhan ZIP yang tidak dibatalkan berisi file dengan nama dan isinya", async () => {
+test("a ZIP download that isn't cancelled contains the file with its name and contents", async () => {
   const folder = await mkdtemp(join(tmpdir(), "nimbus-"));
-  await writeFile(join(folder, "a.txt"), "halo dunia");
+  await writeFile(join(folder, "a.txt"), "hello world");
   const app = express().get("/", (_request, response) => sendZip(response, "a.zip", [{ path: join(folder, "a.txt"), name: "a.txt" }]));
   const server = app.listen(0);
   try {
@@ -67,7 +67,7 @@ test("unduhan ZIP yang tidak dibatalkan berisi file dengan nama dan isinya", asy
       }).on("error", reject);
     });
     assert.equal(body.subarray(0, 2).toString(), "PK");
-    assert.ok(body.includes("a.txt") && body.includes("halo dunia"));
+    assert.ok(body.includes("a.txt") && body.includes("hello world"));
   } finally {
     server.close();
     server.closeAllConnections();

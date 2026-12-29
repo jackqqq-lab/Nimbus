@@ -6,10 +6,10 @@ import { api, assetUrl } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { liveCandidatesQuery, refreshTimeline } from "@/lib/queries";
 
-/** Memisahkan Live Photo menjadi foto dan video biasa. */
+/** Separates a Live Photo into a regular photo and video. */
 export const unlinkLive = (id: string) => api<void>(`/assets/${id}/live`, { method: "DELETE" });
 
-/** Memilih video atau foto pasangan untuk digabung menjadi Live Photo. */
+/** Chooses the matching video or photo to combine into a Live Photo. */
 export function LiveLinkDialog({ asset, onDone, onClose }: { asset: TimelineAsset; onDone: () => void; onClose: () => void }) {
   const t = useTranslations("live");
   const locale = useLocale();

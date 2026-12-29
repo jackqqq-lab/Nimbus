@@ -6,7 +6,7 @@ type Props = {
   title: string;
   onClose: () => void;
   children: ReactNode;
-  /** Ikon di lingkaran lembut di depan judul. Warnanya mengikuti `tone`. */
+  /** The icon in a soft circle before the title. Its color follows `tone`. */
   icon?: LucideIcon;
   tone?: "accent" | "danger";
 };

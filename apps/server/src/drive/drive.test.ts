@@ -7,8 +7,8 @@ import { after, test } from "node:test";
 
 process.env.DATA_DIR ??= tmpdir();
 
-// Tes ini menulis ke database sungguhan, jadi hanya jalan di database khusus tes: PGDATABASE=nimbus_test.
-const skip = process.env.PGDATABASE?.endsWith("_test") ? false : "set PGDATABASE=nimbus_test dan DATA_DIR sementara";
+// This test writes to a real database, so it only runs on a dedicated test database: PGDATABASE=nimbus_test.
+const skip = process.env.PGDATABASE?.endsWith("_test") ? false : "set PGDATABASE=nimbus_test and a temporary DATA_DIR";
 
 const { db, pool } = await import("../db/client.js");
 const { driveNodes, users } = await import("../db/schema.js");
@@ -18,7 +18,7 @@ const { eq } = await import("drizzle-orm");
 
 after(() => pool.end());
 
-test("hapus permanen folder tidak ikut menghapus file lain yang sudah di Sampah", { skip }, async () => {
+test("permanently deleting a folder doesn't delete other files that are already in the Trash", { skip }, async () => {
   const [owner] = await db
     .insert(users)
     .values({ email: `${crypto.randomUUID()}@tes`, passwordHash: "x" })
@@ -44,7 +44,7 @@ test("hapus permanen folder tidak ikut menghapus file lain yang sudah di Sampah"
   await db.delete(users).where(eq(users.id, ownerId));
 });
 
-/** Mengunci file seperti program lain di Windows: tidak bisa dihapus selama kuncinya dipegang. */
+/** Locks a file like another program on Windows: it can't be deleted while the lock is held. */
 async function lock(path: string): Promise<() => void> {
   const child = spawn("powershell.exe", [
     "-NoProfile",
@@ -58,7 +58,7 @@ async function lock(path: string): Promise<() => void> {
   return () => child.kill();
 }
 
-test("file Drive yang terkunci tetap di Sampah, dan yang lain tetap terhapus", { skip: skip || (process.platform !== "win32" && "kunci file ini khusus Windows") }, async () => {
+test("a locked Drive file stays in the Trash, and the others are still deleted", { skip: skip || (process.platform !== "win32" && "file locking here is Windows-only") }, async () => {
   const [owner] = await db
     .insert(users)
     .values({ email: `${crypto.randomUUID()}@tes`, passwordHash: "x" })
@@ -67,7 +67,7 @@ test("file Drive yang terkunci tetap di Sampah, dan yang lain tetap terhapus", {
 
   await mkdir(config.driveDir, { recursive: true });
   const added: string[] = [];
-  for (const name of ["terkunci.txt", "biasa.txt"]) {
+  for (const name of ["locked.txt", "regular.txt"]) {
     const [row] = await db
       .insert(driveNodes)
       .values({ ownerId, parentId: null, name, isFolder: false, size: 1 })
@@ -86,7 +86,7 @@ test("file Drive yang terkunci tetap di Sampah, dan yang lain tetap terhapus", {
   }
   assert.ok(fineId);
 
-  // Setelah kunci dilepas, pembersihan berikutnya bisa menyelesaikannya.
+  // Once the lock is released, the next cleanup can finish the job.
   await new Promise((done) => setTimeout(done, 500));
   await emptyDriveTrash(ownerId);
   assert.deepEqual(await listTrash(ownerId), []);

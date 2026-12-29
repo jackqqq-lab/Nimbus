@@ -2,16 +2,16 @@ import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { config, storageRoot } from "../config.js";
 
-// Di DATA_DIR, bukan di memori, supaya tetap diingat setelah server dijalankan ulang.
+// In DATA_DIR, not in memory, so it is still remembered after the server restarts.
 const file = () => join(config.dataDir, "last-pick.json");
 
-/** Folder tempat jendela pilihan dibuka: yang terakhir dipilih, atau lokasi penyimpanan kalau belum pernah. */
+/** The folder where the chooser window opens: the last one chosen, or the storage location if none yet. */
 export async function lastPickDir(): Promise<string> {
   try {
     const { dir } = JSON.parse(await readFile(file(), "utf8")) as { dir?: unknown };
     if (typeof dir === "string" && dir) return dir;
   } catch {
-    // Belum pernah memilih, atau filenya rusak.
+    // Never chosen before, or the file is broken.
   }
   return storageRoot();
 }

@@ -10,7 +10,7 @@ type SubmitProps = {
   title: string;
   action: string;
   danger?: boolean;
-  /** Pesan untuk error 409, misalnya nama yang sudah dipakai. */
+  /** The message for a 409 error, for example a name that is already used. */
   conflict?: string;
   onSubmit: () => Promise<unknown>;
   onClose: () => void;
@@ -87,7 +87,7 @@ export function NameDialog({ label, hint, initial = "", onSubmit, ...props }: Na
 
 type TrashProps = { count: number; onSubmit: () => Promise<unknown>; onClose: () => void };
 
-/** Penghapusan biasa: item masuk Sampah dan dihapus permanen setelah 30 hari. */
+/** A regular delete: the item goes to the trash and is permanently deleted after 30 days. */
 export function TrashDialog({ count, onSubmit, onClose }: TrashProps) {
   const t = useTranslations("actions");
   return (
@@ -97,13 +97,13 @@ export function TrashDialog({ count, onSubmit, onClose }: TrashProps) {
 
 type PurgeProps = {
   count: number;
-  /** Kosongkan seluruh Sampah, bukan item tertentu. */
+  /** Empty the whole trash, not a specific item. */
   all?: boolean;
   onSubmit: (password: string) => Promise<unknown>;
   onClose: () => void;
 };
 
-/** Hapus permanen selalu meminta password akun, dan servernya ikut memeriksa. */
+/** Permanent deletion always asks for the account password, and the server checks it too. */
 export function PurgeDialog({ count, all, onSubmit, onClose }: PurgeProps) {
   const t = useTranslations();
   const [password, setPassword] = useState("");

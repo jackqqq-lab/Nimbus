@@ -38,7 +38,7 @@ import { sendDriveFile } from "./send-file.js";
 
 function readParent(value: unknown): string | null {
   if (value === undefined || value === null || value === "") return null;
-  if (!isUuid(value)) throw new BadRequestException("Folder tidak valid");
+  if (!isUuid(value)) throw new BadRequestException("Invalid folder");
   return value;
 }
 
@@ -62,14 +62,14 @@ export class DriveController {
 
   @Post("folders")
   createFolder(@CurrentUser() user: User, @Body() body: Record<string, unknown>) {
-    return createFolder(user.id, readParent(body.parentId), cleanName(readText(body.name, "Nama folder")));
+    return createFolder(user.id, readParent(body.parentId), cleanName(readText(body.name, "Folder name")));
   }
 
   @HttpCode(204)
   @Patch("nodes/:id")
   move(@CurrentUser() user: User, @Param("id", ParseUUIDPipe) id: string, @Body() body: Record<string, unknown>) {
     return moveNode(user.id, id, {
-      name: body.name === undefined ? undefined : cleanName(readText(body.name, "Nama")),
+      name: body.name === undefined ? undefined : cleanName(readText(body.name, "Name")),
       parentId: body.parentId === undefined ? undefined : readParent(body.parentId),
     });
   }
@@ -107,14 +107,14 @@ export class DriveController {
   @Post("uploads")
   startUpload(@CurrentUser() user: User, @Body() body: Record<string, unknown>) {
     const { size, folders } = body;
-    if (!Number.isSafeInteger(size) || (size as number) < 0) throw new BadRequestException("Ukuran tidak valid");
+    if (!Number.isSafeInteger(size) || (size as number) < 0) throw new BadRequestException("Invalid size");
     if (folders !== undefined && (!Array.isArray(folders) || folders.length > 50))
-      throw new BadRequestException("Folder tidak valid");
+      throw new BadRequestException("Invalid folder");
     return startUpload({
       ownerId: user.id,
       parentId: readParent(body.parentId),
-      folders: ((folders as unknown[]) ?? []).map((name) => cleanName(readText(name, "Nama folder"))),
-      name: cleanName(readText(body.name, "Nama file", 255)),
+      folders: ((folders as unknown[]) ?? []).map((name) => cleanName(readText(name, "Folder name"))),
+      name: cleanName(readText(body.name, "File name", 255)),
       size: size as number,
     });
   }
@@ -131,7 +131,7 @@ export class DriveController {
     @Query("offset") offset: string,
     @Req() request: Request,
   ) {
-    if (!request.is("application/octet-stream")) throw new BadRequestException("Format upload tidak valid");
+    if (!request.is("application/octet-stream")) throw new BadRequestException("Invalid upload format");
     return appendUpload(user.id, id, Number(offset), request);
   }
 }

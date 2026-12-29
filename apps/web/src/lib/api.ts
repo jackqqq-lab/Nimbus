@@ -1,7 +1,7 @@
 export class ApiError extends Error {
   constructor(
     readonly status: number,
-    /** Pesan dari server, kalau ada. */
+    /** The message from the server, if any. */
     readonly detail?: string,
   ) {
     super(`API ${status}`);
@@ -34,7 +34,7 @@ export function sendJson<T>(method: "POST" | "PUT" | "PATCH" | "DELETE", path: s
 
 export const postJson = <T>(path: string, body: unknown) => sendJson<T>("POST", path, body);
 
-/** Lewat form biasa, supaya browser langsung menulis ZIP ke disk tanpa menahannya di memori. */
+/** Through a plain form, so the browser writes the ZIP straight to disk without holding it in memory. */
 export function downloadZip(ids: string[]): void {
   const form = document.createElement("form");
   form.method = "post";
@@ -50,5 +50,5 @@ export function downloadZip(ids: string[]): void {
 }
 
 export const assetUrl = (id: string, file: "thumbnail" | "preview" | "video" | "original" | "compatible" | "live-pair") =>
-  // `v` memutus cache lama: thumbnail dulu berbentuk kotak dan dicache tanpa batas.
+  // `v` busts the old cache: thumbnails used to be square and were cached indefinitely.
   `/api/assets/${id}/${file}${file === "thumbnail" ? "?v=2" : ""}`;

@@ -8,7 +8,7 @@ type Props = {
   onProgress?: (fraction: number) => void;
 };
 
-/** Video Live Photo tanpa suara di atas fotonya. Baru terlihat setelah benar-benar mulai main. */
+/** The Live Photo video, muted, over its photo. Only becomes visible once it has actually started playing. */
 export function LiveVideo({ videoId, fit, onEnded, onProgress }: Props) {
   const [visible, setVisible] = useState(false);
   const video = useRef<HTMLVideoElement>(null);

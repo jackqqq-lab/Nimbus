@@ -10,8 +10,8 @@ async function ffmpeg(args: string[]): Promise<void> {
 }
 
 export async function makeThumbnail(input: string, output: string): Promise<void> {
-  // HEIC iPhone tersusun dari banyak petak. [0:g:0] mengambil gambar utuhnya;
-  // `-vf` biasa ditolak ffmpeg untuk file seperti ini.
+  // An iPhone HEIC is made of many tiles. [0:g:0] takes the whole image;
+  // a plain `-vf` is rejected by ffmpeg for files like this.
   const isHeic = /\.hei[cf]$/i.test(input);
   const filter = isHeic ? ["-filter_complex", `[0:g:0]${FIT_720}`] : ["-vf", FIT_720];
   await ffmpeg(["-i", input, ...filter, "-frames:v", "1", output]);

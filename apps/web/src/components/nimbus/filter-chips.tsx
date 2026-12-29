@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import type { FilterKey, useLibraryFilters } from "@/lib/library-filters";
 
-/** Tanggal atau area peta yang sedang menyaring Library. Tiap satu bisa dilepas dari sini. */
+/** The date or map area currently filtering the Library. Each one can be removed from here. */
 export function FilterChips({ filters }: { filters: ReturnType<typeof useLibraryFilters> }) {
   const t = useTranslations("filters");
   const locale = useLocale();

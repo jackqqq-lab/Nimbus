@@ -5,8 +5,8 @@ const DELAY = 400;
 const MOVE_TOLERANCE = 10;
 
 /**
- * Memutar Live Photo saat kursor diam di atas foto (mouse), atau saat foto ditekan lama (sentuh).
- * Pasang `handlers` di elemen fotonya.
+ * Plays a Live Photo when the pointer rests over the photo (mouse), or when the photo is long-pressed (touch).
+ * Attach `handlers` to the photo's element.
  */
 export function useLivePress(enabled: boolean, { hover }: { hover: boolean }) {
   const autoplay = liveAutoplay.use() === "on";
@@ -58,11 +58,11 @@ export function useLivePress(enabled: boolean, { hover }: { hover: boolean }) {
       },
       onPointerCancel: stop,
       onContextMenu: (event: MouseEvent) => {
-        // Tekan lama di HP tidak boleh memunculkan menu bawaan gambar.
+        // A long press on a phone must not bring up the image's default menu.
         if (held.current) event.preventDefault();
       },
     },
-    /** True kalau klik ini sebenarnya akhir dari tekan lama. */
+    /** True if this click is actually the end of a long press. */
     consumeHold: () => {
       const wasHeld = held.current;
       held.current = false;

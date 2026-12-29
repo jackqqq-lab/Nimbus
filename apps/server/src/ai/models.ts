@@ -22,7 +22,7 @@ export const modelPath = (name: keyof typeof MODELS) => join(config.modelsDir, M
 export const modelsInstalled = () =>
   (Object.keys(MODELS) as (keyof typeof MODELS)[]).every((name) => existsSync(modelPath(name)));
 
-/** Dimuat saat pertama dipakai, supaya Nimbus tetap menyala kalau paket AI-nya bermasalah. */
+/** Loaded on first use, so Nimbus keeps running if the AI package has a problem. */
 export async function openModel(name: keyof typeof MODELS) {
   const { InferenceSession, Tensor } = await import("onnxruntime-node");
   const session = await InferenceSession.create(modelPath(name), { intraOpNumThreads: 4, logSeverityLevel: 3 });

@@ -14,7 +14,7 @@ import { filesInside, inlineType, locate } from "../drive/drive.js";
 import { sendDriveFile } from "../drive/send-file.js";
 import { albumPage, assetPage, filePage, folderPage, messagePage, passwordPage } from "./page.js";
 
-// Server terpisah untuk orang lain. Isinya hanya item di link yang masih berlaku, tanpa akses ke aplikasi utama.
+// A separate server for other people. It only serves items in links that are still valid, with no access to the main app.
 
 type Link = typeof sharedLinks.$inferSelect;
 
@@ -38,7 +38,7 @@ function isUnlocked(request: Request, link: Link): boolean {
 const notFound = (response: Response) =>
   void response
     .status(404)
-    .send(messagePage("Link tidak berlaku", "Link ini sudah kedaluwarsa, dicabut, atau salah ketik."));
+    .send(messagePage("This link isn't valid", "This link has expired, been revoked, or was mistyped."));
 
 async function findLink(request: Request, response: Response, next: NextFunction): Promise<void> {
   const token = String(request.params.token);
@@ -80,7 +80,7 @@ async function isInAlbum(link: Link, id: string): Promise<boolean> {
   return found.length > 0;
 }
 
-/** Item Drive, asalkan memang item yang dibagikan atau berada di dalamnya. */
+/** A Drive item, as long as it really is the shared item or inside it. */
 async function findNode(link: Link, id: string) {
   if (!link.nodeId || !UUID.test(id)) return null;
   const found = await locate(link.ownerId, id).catch(() => null);
@@ -98,7 +98,7 @@ async function showNode(link: Link, id: string, response: Response): Promise<voi
     .select()
     .from(driveNodes)
     .where(and(eq(driveNodes.parentId, node.id), isNull(driveNodes.deletedAt)));
-  children.sort((a, b) => Number(b.isFolder) - Number(a.isFolder) || a.name.localeCompare(b.name, "id"));
+  children.sort((a, b) => Number(b.isFolder) - Number(a.isFolder) || a.name.localeCompare(b.name, "en"));
   response.send(folderPage(baseOf(link), node.name, link.expiresAt, node.id, parent, children));
 }
 
@@ -125,15 +125,15 @@ share.post("/password", express.urlencoded({ extended: false, limit: "4kb" }), a
   if (Date.now() < state.lockedUntil) {
     return void response
       .status(429)
-      .send(passwordPage(baseOf(link), "Terlalu banyak percobaan. Tunggu satu menit, lalu coba lagi."));
+      .send(passwordPage(baseOf(link), "Too many attempts. Wait a minute, then try again."));
   }
-  // Dihitung sebelum diperiksa, supaya percobaan serentak tidak lolos dari batas.
+  // Counted before checking, so simultaneous attempts don't slip past the limit.
   const locked = state.count + 1 >= MAX_FAILURES;
   failures.set(link.id, { count: locked ? 0 : state.count + 1, lockedUntil: locked ? Date.now() + LOCK_MS : 0 });
 
   const password: unknown = request.body?.password;
   if (!link.passwordHash || typeof password !== "string" || !(await verifyPassword(password, link.passwordHash))) {
-    return void response.status(401).send(passwordPage(baseOf(link), "Password salah."));
+    return void response.status(401).send(passwordPage(baseOf(link), "Wrong password."));
   }
   failures.delete(link.id);
   response.cookie("nimbus_share", proofFor(link), {
@@ -187,7 +187,7 @@ share.get("/a/:id/:file", async (request, response) => {
   if (file !== "original" || !link.allowDownload) return notFound(response);
 
   const files = await originalFiles(link.ownerId, [id]);
-  // Live Photo terdiri dari dua file, jadi dikirim sebagai satu ZIP.
+  // A Live Photo is two files, so it is sent as one ZIP.
   if (files.length > 1) return sendZip(response, `${files[0]!.name}.zip`, files);
   response.download(files[0]!.path, files[0]!.name, { dotfiles: "allow" }, (error) => {
     if (error && !response.headersSent) notFound(response);
@@ -202,18 +202,18 @@ share.get("/n/:id/:mode", async (request, response) => {
   if (!found || (mode !== "open" && mode !== "download")) return notFound(response);
   const { node, path } = found;
   if (node.isFolder) return sendZip(response, `${node.name}.zip`, await filesInside(node, path));
-  // Penampil PDF bawaan browser tidak jalan di bawah aturan halaman yang ketat.
+  // The browser's built-in PDF viewer doesn't work under the strict page policy.
   if (inlineType(node.name) === "application/pdf") response.removeHeader("Content-Security-Policy");
   sendDriveFile(response, path, node.name, mode === "download");
 });
 
 app.use((_request, response) => notFound(response));
 app.use((error: unknown, _request: Request, response: Response, _next: NextFunction) => {
-  console.error("Server berbagi bermasalah:", error);
+  console.error("The share server hit a problem:", error);
   if (response.headersSent) return void response.destroy();
-  response.status(500).send(messagePage("Belum bisa dibuka", "Coba lagi sebentar lagi."));
+  response.status(500).send(messagePage("Can't be opened yet", "Try again in a moment."));
 });
 
 app.listen(config.sharePort, "127.0.0.1", () =>
-  console.log(`Server berbagi siap di http://localhost:${config.sharePort}`),
+  console.log(`Share server ready at http://localhost:${config.sharePort}`),
 );

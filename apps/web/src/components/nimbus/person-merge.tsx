@@ -5,7 +5,7 @@ import { postJson } from "@/lib/api";
 import { peopleQuery, refreshTimeline } from "@/lib/queries";
 import { useToast } from "./toast";
 
-/** Memilih orang tujuan untuk menggabungkan `id` ke dalamnya. */
+/** Chooses the person to merge `id` into. */
 export function PersonMergeDialog({ id, onMerged, onClose }: { id: string; onMerged: (targetId: string) => void; onClose: () => void }) {
   const t = useTranslations("people");
   const client = useQueryClient();

@@ -18,19 +18,19 @@ function uniqueName(name: string, used: Set<string>): string {
   return candidate;
 }
 
-/** Dikirim sambil dibuat, jadi album besar tidak memenuhi memori. */
+/** Sent while being built, so a large album doesn't fill memory. */
 export async function sendZip(response: Response, name: string, files: ZipFile[]): Promise<void> {
   const zip = new yazl.ZipFile();
   const used = new Set<string>();
   const open: ReadStream[] = [];
   let closed = false;
   const abort = (error: unknown) => {
-    console.error("ZIP gagal dibuat:", error);
+    console.error("ZIP creation failed:", error);
     response.destroy();
   };
   zip.on("error", abort);
   response.attachment(name).type("application/zip");
-  // yazl tidak menutup file yang sedang dibaca kalau unduhannya batal, jadi streamnya dipegang dan ditutup di sini.
+  // yazl doesn't close the file being read if the download is cancelled, so the streams are held and closed here.
   response.on("close", () => {
     closed = true;
     (zip.outputStream as Readable).destroy();
@@ -40,7 +40,7 @@ export async function sendZip(response: Response, name: string, files: ZipFile[]
   try {
     for (const file of files) {
       const { mtime, mode } = await stat(file.path);
-      // Foto dan video sudah terkompresi.
+      // Photos and videos are already compressed.
       zip.addReadStreamLazy(uniqueName(file.name, used), { compress: false, mtime, mode }, (done) => {
         if (closed) return;
         const stream = createReadStream(file.path).on("error", abort);
@@ -54,7 +54,7 @@ export async function sendZip(response: Response, name: string, files: ZipFile[]
   zip.end();
 }
 
-/** File asli beserta video pasangannya. Nama dasarnya disamakan supaya Live Photo bisa dipasangkan lagi. */
+/** The original files along with their paired videos. The base names are kept equal so a Live Photo can be paired again. */
 export async function originalFiles(ownerId: string, ids: string[], withLive = true): Promise<ZipFile[]> {
   if (ids.length === 0) return [];
   const columns = { id: assets.id, path: assets.path, name: assets.originalName, liveVideoId: assets.liveVideoId };

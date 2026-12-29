@@ -8,7 +8,7 @@ import { ErrorText, Field, Input } from "@/components/ui/field";
 import { postJson } from "@/lib/api";
 import { Page } from "./shell";
 
-/** Halaman yang meminta password akun setiap kali dibuka. Keluar dari halaman berarti terkunci lagi. */
+/** A page that asks for the account password every time it is opened. Leaving the page locks it again. */
 export function PasswordGate({ name, children }: { name: string; children: ReactNode }) {
   const t = useTranslations("lock");
   const [open, setOpen] = useState(false);

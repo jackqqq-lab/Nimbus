@@ -1,4 +1,4 @@
-/** CSV "Photo Details" dari ZIP Apple: waktu pengambilan dan favorit, dicatat per nama file. */
+/** The "Photo Details" CSV from Apple's ZIP: capture time and favorite, recorded per file name. */
 export type PhotoDetails = Map<string, { takenLocal: string | null; isFavorite: boolean }>;
 
 function parseCsv(text: string): string[][] {

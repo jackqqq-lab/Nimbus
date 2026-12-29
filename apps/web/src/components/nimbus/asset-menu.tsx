@@ -33,18 +33,18 @@ import { useToast } from "./toast";
 type Props = {
   asset: TimelineAsset;
   view: LibraryView;
-  /** Letak menu di layar: kursor untuk klik kanan, atau sudut tombol "…". */
+  /** Where the menu sits on screen: the pointer for a right-click, or the corner of the "…" button. */
   point: Point;
   /** Bila ada, menu menampilkan "Info". */
   onInfo?: () => void;
-  /** Dipanggil setelah aksi yang mengubah foto, supaya penampil bisa menutup diri. */
+  /** Called after an action that changes the photo, so the viewer can close itself. */
   onActed?: (action: LibraryAction | "live") => void;
   onClose: () => void;
 };
 
 type Dialog = "album" | "share" | "purge" | "download" | "live" | "trash" | null;
 
-/** Gambar disalin sebagai PNG, satu-satunya format gambar yang diterima papan klip semua browser. */
+/** The image is copied as PNG, the only image format every browser's clipboard accepts. */
 async function copyImage(id: string): Promise<void> {
   const png = (async () => {
     const bitmap = await createImageBitmap(await (await fetch(assetUrl(id, "preview"))).blob());
@@ -55,12 +55,12 @@ async function copyImage(id: string): Promise<void> {
   await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
 }
 
-/** Unduh langsung memakai versi paling kompatibel (JPEG atau MP4 H.264). */
+/** Download directly using the most compatible version (JPEG or MP4 H.264). */
 export const compatibleUrl = (id: string) => assetUrl(id, "compatible");
 
 /**
- * Menu aksi satu foto, dipakai bersama oleh klik kanan, tombol "…" di grid, dan penampil.
- * Tetap terpasang selama dialog dari salah satu item masih terbuka.
+ * The action menu for one photo, shared by right-click, the "…" button in the grid, and the viewer.
+ * Stays mounted while a dialog from one of its items is still open.
  */
 export function AssetMenu({ asset, view, point, onInfo, onActed, onClose }: Props) {
   const t = useTranslations();
@@ -121,7 +121,7 @@ export function AssetMenu({ asset, view, point, onInfo, onActed, onClose }: Prop
         ]
       : [
           ...(onInfo ? [[item("viewer.info", Info, () => (onInfo(), finish()))]] : []),
-          // Yang disembunyikan tidak bisa difavoritkan, dibagikan, atau dimasukkan ke album.
+          // Hidden items can't be favorited, shared, or added to an album.
           ...(asset.isArchived
             ? []
             : [[item(asset.isFavorite ? "actions.unfavorite" : "actions.favorite", Heart, () => act(asset.isFavorite ? "unfavorite" : "favorite"))]]),
@@ -175,7 +175,7 @@ export function AssetMenu({ asset, view, point, onInfo, onActed, onClose }: Prop
   );
 }
 
-/** Semua cara mengunduh satu foto atau video. */
+/** Every way to download one photo or video. */
 export function DownloadOptions({ asset, onClose }: { asset: TimelineAsset; onClose: () => void }) {
   const t = useTranslations("viewer");
   const live = asset.liveVideoId !== null;

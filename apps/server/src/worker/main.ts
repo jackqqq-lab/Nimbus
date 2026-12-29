@@ -13,24 +13,24 @@ await workAssets(boss, async (assetId) => {
   try {
     await processAsset(assetId);
   } catch (error) {
-    console.error(`Gagal memproses ${assetId}:`, error);
+    console.error(`Failed to process ${assetId}:`, error);
     throw error;
   }
 });
 
-// Lanjutkan aset yang tertinggal kalau server mati di tengah jalan.
+// Resume assets left behind if the server died midway.
 const pending = await db.select({ id: assets.id }).from(assets).where(eq(assets.status, "processing"));
 for (const { id } of pending) await enqueueAsset(boss, id);
 
 const linked = await linkExisting();
-if (linked > 0) console.log(`${linked} Live Photo lama dipasangkan.`);
+if (linked > 0) console.log(`${linked} older Live Photos were paired.`);
 
-// Impor yang terputus saat server mati tidak dilanjutkan sendiri, tapi aman diulang.
+// An import cut off when the server died isn't resumed by itself, but it is safe to repeat.
 await db
   .update(importRuns)
   .set({
     status: "failed",
-    error: "Terhenti karena Nimbus dimatikan. Jalankan lagi, file yang sudah masuk akan dilewati.",
+    error: "Stopped because Nimbus was shut down. Run it again, files that were already imported will be skipped.",
     finishedAt: new Date(),
   })
   .where(eq(importRuns.status, "running"));

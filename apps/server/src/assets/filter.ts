@@ -13,7 +13,7 @@ export type Filter = {
   q?: string;
   person?: string;
   camera?: string;
-  /** Tanggal pertama dan terakhir, YYYY-MM-DD, keduanya ikut dihitung. */
+  /** The first and last date, YYYY-MM-DD, both counted. */
   from?: string;
   to?: string;
   /** Barat, selatan, timur, utara. */
@@ -41,7 +41,7 @@ export function parseFilter(query: Record<string, unknown>): Filter {
     const value = query[key];
     if (value === undefined || value === "") return undefined;
     if (typeof value !== "string" || value.length > 200 || !valid(value))
-      throw new BadRequestException(`Filter ${key} tidak valid`);
+      throw new BadRequestException(`Invalid filter ${key}`);
     return value;
   };
   const oneOf = (list: readonly string[]) => (value: string) => list.includes(value);
@@ -81,7 +81,7 @@ const VIEW_CONDITIONS: Record<(typeof VIEWS)[number], SQL | undefined> = {
 
 const likeAnywhere = (text: string) => `%${text.replace(/[\\%_]/g, "\\$&")}%`;
 
-/** Satu tempat untuk semua syarat: timeline, album, sampah, dan pencarian memakai daftar yang sama. */
+/** One place for all the conditions: the timeline, albums, trash, and search use the same list. */
 export function filterAssets(ownerId: string, filter: Filter): SQL | undefined {
   const { view, kind, album, person, q, camera, from, to, bbox } = filter;
   const [west, south, east, north] = bbox ?? [];
@@ -89,7 +89,7 @@ export function filterAssets(ownerId: string, filter: Filter): SQL | undefined {
     eq(assets.ownerId, ownerId),
     eq(assets.status, "ready"),
     eq(assets.isHidden, false),
-    // Yang disembunyikan tidak tampil di mana pun selain halaman Tersembunyi, termasuk di dalam album dan orang.
+    // Hidden items appear nowhere except the Hidden page, including inside albums and people.
     VIEW_CONDITIONS[view ?? "library"],
     kind === "live" ? isNotNull(assets.liveVideoId) : kind && and(eq(assets.kind, kind), isNull(assets.liveVideoId)),
     album

@@ -12,8 +12,8 @@ import type { DatesNav } from "./date-scrubber";
 const ID = "month-picker";
 
 /**
- * Tombol kalender di header, mengikuti iCloud Photos: daftar tahun di kiri, kisi bulan di kanan
- * dengan foto sampul tiap bulan. Memilih bulan menggulir grid ke sana.
+ * The calendar button in the header, like iCloud Photos: a list of years on the left, a grid of months on the right
+ * with each month's cover photo. Choosing a month scrolls the grid there.
  */
 export function MonthPicker({ nav, filter }: { nav: DatesNav; filter: string }) {
   const t = useTranslations("photos");
@@ -23,10 +23,10 @@ export function MonthPicker({ nav, filter }: { nav: DatesNav; filter: string }) 
 
   const years = [...new Set(nav.months.map((info) => info.month.slice(0, 4)))].reverse();
   const year = picked && years.includes(picked) ? picked : (nav.active ?? nav.months[0]?.month ?? "").slice(0, 4);
-  // Bulan tanpa foto tidak ditampilkan dan tidak dimuat. Urutannya dari Januari.
+  // Months without photos aren't shown or loaded. Ordered from January.
   const inYear = nav.months.filter((info) => info.month.startsWith(year)).toReversed();
 
-  // Sampul diambil dari foto pertama tiap bulan, dan hanya saat jendelanya terbuka.
+  // The cover comes from each month's first photo, and only while the window is open.
   const covers = useQueries({
     queries: inYear.map((info) => ({ ...monthQuery(filter, info.month), enabled: open })),
   });

@@ -13,9 +13,9 @@ const MENU = "view-options";
 type Props = { kind: Kind; zoom: Zoom; showZoom: boolean; dates: DatesNav | null; filter: string };
 
 /**
- * Di header: skala waktu sebagai segmen (≥ 768 px) dan satu tombol filter jenis.
- * Tombol filter membuka menu centang, bertitik biru kalau jenis bukan Semua.
- * Di layar sempit menu itu juga memuat skala waktu.
+ * In the header: the time scale as a segmented control (≥ 768 px) and one type-filter button.
+ * The filter button opens a checkbox menu, with a blue dot when the type isn't All.
+ * On narrow screens that menu also holds the time scale.
  */
 export function ViewControls({ kind, zoom, showZoom, dates, filter }: Props) {
   const t = useTranslations("photos");

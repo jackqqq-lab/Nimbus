@@ -21,7 +21,7 @@ type Props = {
   view: LibraryView;
   albumId?: string;
   personId?: string;
-  /** Filter tambahan selain tampilan dan album. */
+  /** Extra filters besides the view and album. */
   query?: string;
   empty: ReactNode;
   actions?: ReactNode;
@@ -30,7 +30,7 @@ type Props = {
 
 const EMPTY_ICON = { library: Images, all: Images, favorites: Heart, archive: EyeOff, trash: Trash2 } as const;
 
-/** Halaman foto dengan filter apa pun: Library, favorit, album, sampah, atau hasil pencarian. */
+/** A photo page with any filter: Library, favorites, album, trash, or search results. */
 export function Library({ title, back, view, albumId, personId, query = "", empty, actions, children }: Props) {
   const t = useTranslations();
   const client = useQueryClient();
@@ -70,7 +70,7 @@ export function Library({ title, back, view, albumId, personId, query = "", empt
       if (!(event.ctrlKey || event.metaKey) || (key !== "a" && key !== "d")) return;
       const target = event.target;
       if (target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
-      // Di dalam penampil atau dialog, Ctrl+A bukan untuk grid.
+      // Inside the viewer or a dialog, Ctrl+A isn't for the grid.
       if (document.querySelector("dialog[open]")) return;
       event.preventDefault();
       if (key === "d") clear();
@@ -98,7 +98,7 @@ export function Library({ title, back, view, albumId, personId, query = "", empt
       scrubber
       actions={
         <>
-          {/* Jenis tetap tampil walau hasilnya kosong, supaya bisa dikembalikan ke "Semua". */}
+          {/* The type stays visible even when the result is empty, so it can be switched back to "All". */}
           {(total > 0 || kind !== "all") && <ViewControls kind={kind} zoom={zoom} showZoom={total > 0} dates={dates} filter={filter} />}
           <SelectionActions
             context={context}

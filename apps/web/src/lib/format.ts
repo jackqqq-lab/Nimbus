@@ -1,6 +1,6 @@
 import type { Zoom } from "./preference";
 
-// Waktu foto disimpan sebagai waktu setempat tanpa zona, jadi dibaca dan ditulis sebagai UTC.
+// A photo's time is stored as local time without a zone, so it is read and written as UTC.
 const asUtc = (local: string) => new Date(local.length === 10 ? `${local}T00:00:00Z` : `${local}Z`);
 
 function formatDay(locale: string, day: string): string {
@@ -11,7 +11,7 @@ export function formatMonth(locale: string, month: string): string {
   return new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" }).format(asUtc(`${month}-01`));
 }
 
-/** Judul kelompok foto: hari lengkap, bulan dan tahun, atau tahun saja. */
+/** The title of a photo group: the full day, month and year, or the year only. */
 export function formatGroup(locale: string, day: string, zoom: Exclude<Zoom, "all">): string {
   if (zoom === "day") return formatDay(locale, day);
   return new Intl.DateTimeFormat(locale, {
@@ -25,7 +25,7 @@ export function formatDateTime(locale: string, local: string): string {
   return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(asUtc(local));
 }
 
-/** Tanggal di perangkat ini, YYYY-MM-DD. */
+/** The date on this device, YYYY-MM-DD. */
 export function localDate(date: Date): string {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 }

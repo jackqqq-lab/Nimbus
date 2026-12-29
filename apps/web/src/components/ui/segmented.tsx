@@ -7,7 +7,7 @@ type Props<T extends string> = {
   onChange: (value: T) => void;
 };
 
-/** Pilihan tunggal berbentuk pil. Radio asli, jadi tombol panah ikut berfungsi. */
+/** A single choice shaped like a pill. A real radio, so the arrow keys work. */
 export function Segmented<T extends string>({ label, value, options, onChange }: Props<T>) {
   const name = useId();
   return (

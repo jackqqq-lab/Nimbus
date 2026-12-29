@@ -8,7 +8,7 @@ export class StorageController {
     return storageLocation();
   }
 
-  /** Ringan, supaya bisa ditanyakan terus dari halaman mana pun selama pemindahan. */
+  /** Lightweight, so it can be asked continuously from any page during a move. */
   @Get("job")
   job() {
     return currentJob() ?? { phase: "idle" };

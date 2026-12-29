@@ -1,26 +1,26 @@
 import type { TimelineDay } from "@nimbus/shared";
 import type { Zoom } from "./preference";
 
-/** Letak satu foto: urutan ke-`offset` di dalam `month`, dari yang terbaru. */
+/** The position of one photo: the `offset`-th in `month`, newest first. */
 export type Position = { month: string; offset: number };
 
-/** Deretan foto berurutan dalam satu bulan. */
+/** A run of consecutive photos within one month. */
 export type Run = Position & { count: number };
 
 export type Row =
   | { type: "header"; day: string; month: string }
-  /** Satu baris bisa melewati batas bulan, karena itu isinya beberapa deretan. `ratios`: lebar per tinggi tiap foto. */
+  /** One row can cross a month boundary, so it holds several runs. `ratios`: the width per height of each photo. */
   | { type: "tiles"; month: string; runs: Run[]; count: number; ratios: number[]; height: number; closed: boolean };
 
 export type MonthInfo = { month: string; count: number; firstRow: number };
 
-/** Panjang awalan YYYY-MM-DD yang menentukan satu kelompok. */
+/** The length of the YYYY-MM-DD prefix that defines one group. */
 const GROUP_LENGTH: Record<Zoom, number> = { day: 10, month: 7, year: 4, all: 0 };
 
 /**
- * Menyusun seluruh baris timeline hanya dari rasio foto per hari, seperti Google Foto: tiap foto selebar rasio
- * aslinya, dan baris yang penuh diskalakan sampai tepat selebar halaman. Baris terakhir tiap kelompok tetap
- * setinggi `target`. Tinggi halaman langsung tepat, sedangkan isi tiap bulan dimuat saat terlihat.
+ * Builds all timeline rows from only the per-day photo ratios, like Google Photos: each photo is as wide as its
+ * original ratio, and a full row is scaled to exactly the page width. The last row of each group stays
+ * `target` tall. The page height is exact right away, while each month's contents load when visible.
  */
 export function buildLayout(
   days: TimelineDay[],
@@ -75,7 +75,7 @@ export function buildLayout(
   return { rows, months };
 }
 
-/** Foto sebelum (-1) atau sesudah (+1) posisi ini, melewati batas bulan. */
+/** The photo before (-1) or after (+1) this position, crossing month boundaries. */
 export function neighbor(months: MonthInfo[], { month, offset }: Position, step: -1 | 1): Position | null {
   const index = months.findIndex((info) => info.month === month);
   const info = months[index];
@@ -88,7 +88,7 @@ export function neighbor(months: MonthInfo[], { month, offset }: Position, step:
   return other ? { month: other.month, offset: step === 1 ? 0 : other.count - 1 } : null;
 }
 
-/** Semua foto di antara dua posisi, termasuk keduanya, dalam urutan mana pun. */
+/** All photos between two positions, inclusive, in either order. */
 export function runsBetween(months: MonthInfo[], a: Position, b: Position): Run[] {
   const indexOf = ({ month }: Position) => months.findIndex((info) => info.month === month);
   const [first, last] =

@@ -2,11 +2,11 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 
-/** Parameter di URL Library. Tanggal berasal dari Kenangan, area dari Peta. Yang lain diabaikan. */
+/** Parameters in the Library URL. The date comes from Memories, the area from Map. Anything else is ignored. */
 const KEYS = ["from", "to", "bbox"] as const;
 export type FilterKey = (typeof KEYS)[number];
 
-/** URL jadi sumber kebenaran, tapi halamannya tetap sama: `router.replace` hanya mengganti query. */
+/** The URL is the source of truth, but the page stays the same: `router.replace` only changes the query. */
 export function useLibraryFilters() {
   const router = useRouter();
   const params = useSearchParams();

@@ -1,4 +1,4 @@
-# Foto dan video pribadi tidak boleh masuk GitHub
+# Personal photos and videos must not go to GitHub
 samples/
 iCloud Photos/
 *.heic
@@ -6,7 +6,7 @@ iCloud Photos/
 *.mov
 *.MOV
 
-# Rahasia dan cookie sesi
+# Secrets and session cookies
 .env
 .env.*
 !.env.example
@@ -18,8 +18,8 @@ dist/
 next-env.d.ts
 *.tsbuildinfo
 
-# Library foto, thumbnail, dan file sementara Nimbus
+# Nimbus photo library, thumbnails, and temporary files
 /data/
 
-# Status dan log CLI nimbus
+# Status and logs of the nimbus CLI
 .nimbus/

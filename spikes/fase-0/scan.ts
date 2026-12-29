@@ -6,16 +6,16 @@ import { readMediaFolder } from "./read-metadata.ts";
 
 const [folder, outputFolder] = process.argv.slice(2);
 if (!folder) {
-  console.error("Cara pakai: node scan.ts <folder foto> [folder hasil konversi]");
+  console.error("Usage: node scan.ts <photo folder> [conversion output folder]");
   process.exit(1);
 }
 
 const files = await readMediaFolder(folder);
 const { pairs, unpaired } = pairByContentId(files);
 
-console.log(`File dibaca    : ${files.length}`);
+console.log(`Files read     : ${files.length}`);
 console.log(`Live Photo     : ${pairs.length}`);
-console.log(`Tanpa pasangan : ${unpaired.length}`);
+console.log(`Unpaired       : ${unpaired.length}`);
 for (const file of unpaired) console.log(`  ${file.path}`);
 
 if (outputFolder) {
@@ -29,9 +29,9 @@ if (outputFolder) {
       await (isPhoto ? makeThumbnail : makePlayableVideo)(file.path, output);
     } catch (error) {
       failed++;
-      console.error(`Gagal: ${file.path}\n${error}`);
+      console.error(`Failed: ${file.path}\n${error}`);
     }
   }
-  console.log(`Dikonversi     : ${files.length - failed}, gagal ${failed}`);
+  console.log(`Converted      : ${files.length - failed}, failed ${failed}`);
   if (failed > 0) process.exitCode = 1;
 }

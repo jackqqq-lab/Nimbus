@@ -3,7 +3,7 @@ export function normalize(vector: ArrayLike<number>): Float32Array {
   return Float32Array.from(vector, (value) => value / length);
 }
 
-// Disimpan sebagai int8, seperempat ukuran float32 dan tetap cukup teliti untuk diurutkan.
+// Stored as int8, a quarter of the float32 size and still precise enough for ranking.
 const SCALE = 127;
 
 export function pack(vector: Float32Array): Buffer {
@@ -14,7 +14,7 @@ export function pack(vector: Float32Array): Buffer {
 export const unpack = (bytes: Buffer): Float32Array =>
   normalize(new Int8Array(bytes.buffer, bytes.byteOffset, bytes.length));
 
-/** Kemiripan dua vektor yang panjangnya sudah 1. */
+/** The similarity of two vectors that already have length 1. */
 export function similarity(a: Float32Array, b: Float32Array): number {
   let sum = 0;
   for (let index = 0; index < a.length; index++) sum += a[index]! * b[index]!;

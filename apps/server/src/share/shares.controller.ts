@@ -25,8 +25,8 @@ export class SharesController {
   create(@CurrentUser() user: User, @Body() body: Record<string, unknown>) {
     const { albumId, nodeId, assetId, days, password, allowDownload } = body;
     if (!isUuid(albumId) && !isUuid(nodeId) && !isUuid(assetId))
-      throw new BadRequestException("Pilih album, foto, atau file yang dibagikan");
-    if (password && typeof password !== "string") throw new BadRequestException("Password tidak valid");
+      throw new BadRequestException("Choose the album, photo, or file to share");
+    if (password && typeof password !== "string") throw new BadRequestException("Invalid password");
     return createLink(user.id, {
       albumId: isUuid(albumId) ? albumId : undefined,
       nodeId: isUuid(nodeId) ? nodeId : undefined,

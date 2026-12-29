@@ -1,3 +1,4 @@
+import { access } from "node:fs/promises";
 import {
   Body,
   Controller,
@@ -23,7 +24,7 @@ import { readIds, readText } from "../http.js";
 import { cropFace } from "../worker/tools.js";
 import { modelsInstalled } from "./models.js";
 
-/** Orang yang baru muncul di satu foto biasanya hanya orang lewat. */
+/** A person who appears in only one photo is usually a passer-by. */
 const MIN_PHOTOS = 2;
 
 async function findPerson(ownerId: string, id: string) {
@@ -65,14 +66,14 @@ export class PeopleController {
     return { installed: modelsInstalled(), ...row! };
   }
 
-  /** Nama yang sudah dipakai berarti orang yang sama, jadi keduanya digabung. */
+  /** A name that is already used means the same person, so the two are merged. */
   @Patch(":id")
   async rename(
     @CurrentUser() user: User,
     @Param("id", ParseUUIDPipe) id: string,
     @Body("name") value: unknown,
   ): Promise<{ id: string }> {
-    const name = readText(value, "Nama", 100);
+    const name = readText(value, "Name", 100);
     await findPerson(user.id, id);
     return db.transaction(async (tx) => {
       const [same] = await tx
@@ -91,7 +92,7 @@ export class PeopleController {
     });
   }
 
-  /** Semua wajah orang ini dipindah ke orang lain, lalu orang ini dihapus. Nama yang dipakai tetap milik tujuan. */
+  /** All of this person's faces move to another person, then this person is deleted. The name in use stays with the target. */
   @HttpCode(204)
   @Post(":id/merge")
   async merge(@CurrentUser() user: User, @Param("id", ParseUUIDPipe) id: string, @Body("targetId") targetId: unknown) {
@@ -104,7 +105,7 @@ export class PeopleController {
     });
   }
 
-  /** Wajah di foto terpilih dipindah ke orang baru tanpa nama. */
+  /** The faces in the selected photos move to a new person without a name. */
   @HttpCode(204)
   @Post(":id/split")
   async split(@CurrentUser() user: User, @Param("id", ParseUUIDPipe) id: string, @Body("ids") value: unknown) {
@@ -119,7 +120,7 @@ export class PeopleController {
     });
   }
 
-  /** Orang dihapus beserta pengelompokannya; foto tidak ikut terhapus, dan analisis wajah tidak membuatnya muncul lagi. */
+  /** The person is deleted along with their grouping; the photos are not deleted, and face analysis won't make them reappear. */
   @HttpCode(204)
   @Delete(":id")
   async remove(@CurrentUser() user: User, @Param("id", ParseUUIDPipe) id: string) {
@@ -135,7 +136,12 @@ export class PeopleController {
       .innerJoin(assets, eq(assets.id, faces.assetId))
       .where(and(eq(faces.id, id), filterAssets(user.id, {})));
     if (!face) throw new NotFoundException();
-    const image = await cropFace(previewPath(face.assetId), face);
+    // A preview missing from disk isn't the server's fault, so answer 404 instead of a raw ffmpeg error.
+    const preview = previewPath(face.assetId);
+    await access(preview).catch(() => {
+      throw new NotFoundException();
+    });
+    const image = await cropFace(preview, face);
     response.set({ "Content-Type": "image/webp", "Cache-Control": "private, max-age=31536000, immutable" }).send(image);
   }
 }

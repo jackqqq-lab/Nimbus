@@ -2,179 +2,179 @@
 
 <img src="docs/logo/nimbus-banner.png" alt="Nimbus" width="420">
 
-**Cloud pribadi untuk foto, video, dan file.** Jalan di laptop Anda sendiri, di Windows, tanpa Docker.
+**A private cloud for photos, videos, and files.** Runs on your own laptop, on Windows, without Docker.
 
-![Versi](https://img.shields.io/badge/versi-dev--1.0-2563eb)
-![Status](https://img.shields.io/badge/status-dalam%20pengembangan-orange)
+![Version](https://img.shields.io/badge/version-dev--1.0-2563eb)
+![Status](https://img.shields.io/badge/status-in%20development-orange)
 ![Platform](https://img.shields.io/badge/platform-Windows-0078d4)
 ![Next.js](https://img.shields.io/badge/web-Next.js%2016-000000)
 ![NestJS](https://img.shields.io/badge/server-NestJS-e0234e)
 ![PostgreSQL](https://img.shields.io/badge/database-PostgreSQL-336791)
 
-<img src="docs/screenshots/library-terang.jpg" alt="Galeri Nimbus dalam tema terang" width="880">
+<img src="docs/screenshots/library-light.jpg" alt="The Nimbus gallery in the light theme" width="880">
 
 </div>
 
-> **Masih dalam tahap pengembangan.** Nimbus belum punya rilis stabil. Tampilan, fitur, dan format data masih berubah, dan bug masih ada. Jangan jadikan satu-satunya tempat menyimpan foto Anda: simpan salinan aslinya, dan cadangkan folder `DATA_DIR` secara berkala.
+> **Still in development.** Nimbus has no stable release yet. The look, features, and data formats are still changing, and bugs remain. Don't make it the only place your photos live: keep the originals, and back up the `DATA_DIR` folder regularly.
 >
-> Foto pada tangkapan layar di bawah sengaja diburamkan.
+> The photos in the screenshots below are blurred on purpose.
 
-## Kenapa Nimbus
+## Why Nimbus
 
-Layanan seperti iCloud Photos dan Google Foto nyaman, tapi foto Anda tinggal di server orang lain. Nimbus memberi rasa yang mirip (linimasa, Live Photo, album, pencarian orang, peta) dengan semua file tetap di disk Anda sendiri.
+Services like iCloud Photos and Google Photos are convenient, but your photos live on someone else's server. Nimbus gives a similar feel (timeline, Live Photos, albums, people search, map) with every file staying on your own disk.
 
-## Yang sudah ada
+## What it has
 
-**Galeri**
-- Linimasa per hari, bulan, tahun, atau semua, dengan filter foto, Live Photo, dan video.
-- Live Photo dipasangkan otomatis dan diputar saat kursor diarahkan.
-- Loncat ke bulan lewat jendela tahun dan bulan bersampul, atau bilah gulir tipis di tepi kanan.
-- Favorit, Album, Arsip, Sampah, Peta, dan Kenangan "tahun lalu".
-- Orang: wajah dikelompokkan di laptop sendiri, tanpa dikirim ke mana pun.
-- Penampil foto gaya iCloud: zoom dengan gulir, pindah foto dengan gulir atau panah, panel info, dan menu unduh (Live Photo ZIP, file asli, atau yang paling kompatibel).
-- Pilih banyak foto dengan Ctrl+klik atau Shift+klik. Ctrl+A memilih semua, Ctrl+D membatalkan pilihan. Klik kanan membuka menu aksi.
-- Ganti nama album atau orang dengan klik dua kali, lalu konfirmasi lewat dialog.
-- Unduh sebagai ZIP, tarik file atau satu folder penuh untuk upload.
+**Gallery**
+- A timeline by day, month, year, or all, with filters for photos, Live Photos, and videos.
+- Live Photos are paired automatically and play when the pointer hovers over them.
+- Jump to a month through a year-and-month window with covers, or a thin scroll ruler on the right edge.
+- Favorites, Albums, Archive, Trash, Map, and "this day last year" Memories.
+- People: faces are grouped on your own laptop, and never sent anywhere.
+- An iCloud-style photo viewer: zoom with scrolling, move between photos with scrolling or the arrow keys, an info panel, and a download menu (Live Photo ZIP, the original file, or the most compatible one).
+- Select many photos with Ctrl+click or Shift+click. Ctrl+A selects all, Ctrl+D clears the selection. Right-click opens the action menu.
+- Rename an album or person by double-clicking, then confirm in a dialog.
+- Download as a ZIP, or drag in files or a whole folder to upload.
 
-**File dan berbagi**
-- Drive: folder dan file biasa dengan sampah sendiri, dan upload yang bisa dilanjutkan.
-- Link berbagi dilayani server terpisah yang hanya bisa membaca isi link.
+**Files and sharing**
+- Drive: regular folders and files with their own trash, and resumable uploads.
+- Share links are served by a separate server that can only read what a link contains.
 
-**Masuk ke Nimbus**
-- Impor dari iCloud lewat icloudpd, dari ZIP atau folder ekspor Apple, atau lewat folder pantau.
-- Folder dan ZIP dipilih lewat File Explorer, tanpa mengetik jalur.
-- Semua data bisa dipindah ke folder atau drive lain dari halaman Pengaturan.
+**Getting things into Nimbus**
+- Import from iCloud through icloudpd, from an Apple export ZIP or folder, or through the watch folder.
+- Folders and ZIPs are chosen through File Explorer, without typing a path.
+- All data can be moved to another folder or drive from the Settings page.
 
-**Rasa pemakaian**
-- Tema terang, gelap, atau ikut sistem, dengan bahasa Indonesia sebagai bahasa utama.
-- Notifikasi bertumpuk di pojok kanan bawah, dikelompokkan menurut warna (biru, hijau, kuning, merah). Proses panjang bisa diciutkan dan tetap dipantau.
-- Skeleton saat data dimuat, supaya halaman tidak melompat.
-- Bisa dibuka dari HP lewat Tailscale.
-- Database dicadangkan tiap hari.
+**Feel**
+- Light, dark, or system theme, with English as the language.
+- Stacked notifications in the bottom-right corner, grouped by color (blue, green, yellow, red). Long processes can be collapsed and are still tracked.
+- Skeletons while data loads, so the page doesn't jump.
+- Can be opened from a phone through Tailscale.
+- The database is backed up every day.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/library-gelap.jpg" alt="Galeri dalam tema gelap"><br><sub>Tema gelap</sub></td>
-    <td width="50%"><img src="docs/screenshots/loncat-bulan.jpg" alt="Jendela loncat ke bulan"><br><sub>Loncat ke bulan, dengan sampul tiap bulan</sub></td>
+    <td width="50%"><img src="docs/screenshots/library-dark.jpg" alt="The gallery in the dark theme"><br><sub>Dark theme</sub></td>
+    <td width="50%"><img src="docs/screenshots/jump-to-month.jpg" alt="The jump-to-month window"><br><sub>Jump to a month, with a cover for each month</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/pilih-banyak.jpg" alt="Beberapa foto terpilih, mengecil dengan bingkai biru"><br><sub>Pilih banyak foto: tile mengecil dan bilah aksi muncul di atas</sub></td>
-    <td width="50%"><img src="docs/screenshots/penampil.jpg" alt="Penampil foto dengan deretan thumbnail"><br><sub>Penampil foto dengan zoom, info, unduh, dan thumbnail</sub></td>
+    <td width="50%"><img src="docs/screenshots/multi-select.jpg" alt="Several selected photos, shrunk with a blue frame"><br><sub>Selecting many photos: tiles shrink and an action bar appears at the top</sub></td>
+    <td width="50%"><img src="docs/screenshots/viewer.jpg" alt="The photo viewer with a row of thumbnails"><br><sub>The photo viewer with zoom, info, download, and thumbnails</sub></td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/screenshots/pengaturan.jpg" alt="Halaman Pengaturan dengan lokasi penyimpanan"><br><sub>Pengaturan: tema, Live Photo, dan lokasi penyimpanan</sub></td>
+    <td colspan="2"><img src="docs/screenshots/settings.jpg" alt="The Settings page with the storage location"><br><sub>Settings: theme, Live Photos, and the storage location</sub></td>
   </tr>
 </table>
 
-## Status pengembangan
+## Development status
 
-| Bagian | Keadaan |
+| Part | State |
 |---|---|
-| Galeri, album, favorit, arsip, sampah | Dipakai sehari-hari, masih disetel |
-| Impor iCloud, folder, dan ZIP | Jalan. ZIP yang rusak atau terpotong ditolak dengan pesan |
-| Pengenalan wajah | Jalan, model diunduh sekali. Lisensi modelnya hanya untuk pemakaian nonkomersial |
-| Pindah lokasi penyimpanan | Baru. Cadangkan database sebelum memindahkan foto asli |
-| Pilihan folder lewat File Explorer | Hanya Windows, dan jendelanya muncul di komputer server |
-| Tampilan HP | Sudah responsif, tapi belum diuji sebaik di desktop. Loncat bulan lewat bilah belum ada di HP |
-| Rilis dan instalasi | Belum ada. Dijalankan dari kode sumber |
+| Gallery, albums, favorites, archive, trash | Used daily, still being tuned |
+| iCloud, folder, and ZIP import | Works. A broken or truncated ZIP is rejected with a message |
+| Face recognition | Works, the model is downloaded once. The model's license is for non-commercial use only |
+| Moving the storage location | New. Back up the database before moving the original photos |
+| Choosing folders through File Explorer | Windows only, and the window appears on the server computer |
+| Phone layout | Responsive, but not tested as well as on desktop. Jumping to a month through the ruler isn't on phones yet |
+| Releases and installation | None yet. Run from source |
 
-Perubahan tampilan dicatat di [`design-system.md`](design-system.md).
+Visual changes are logged in [`design-system.md`](design-system.md).
 
-## Teknologi
+## Technology
 
-| Lapisan | Dipakai |
+| Layer | Used |
 |---|---|
 | Web | Next.js 16, React 19, TypeScript, Tailwind CSS 4, TanStack Query, next-intl |
-| Server | NestJS dengan Express, Drizzle ORM, pg-boss untuk antrian pemrosesan |
+| Server | NestJS with Express, Drizzle ORM, pg-boss for the processing queue |
 | Database | PostgreSQL |
-| Media | ExifTool dan ffmpeg |
-| Wajah | onnxruntime-node dengan model buffalo_s |
-| Jaringan | Tailscale untuk akses dari HP dan Funnel untuk link berbagi |
+| Media | ExifTool and ffmpeg |
+| Faces | onnxruntime-node with the buffalo_s model |
+| Network | Tailscale for phone access and Funnel for share links |
 
-## Yang dibutuhkan
+## Requirements
 
-Node.js 24.7 atau lebih baru, npm, PostgreSQL, ExifTool, dan ffmpeg (keduanya ada di PATH).
+Node.js 24.7 or newer, npm, PostgreSQL, ExifTool, and ffmpeg (both on PATH).
 
-## Menjalankan
+## Running
 
-<img src="docs/logo/nimbus-app-icon.png" alt="Ikon Nimbus" width="72" align="right">
+<img src="docs/logo/nimbus-app-icon.png" alt="The Nimbus icon" width="72" align="right">
 
-1. Salin `.env.example` menjadi `.env`, lalu isi `PGPASSWORD`.
-2. Pasang perintah `nimbus` sekali dari folder proyek: `npm link`.
-3. `nimbus setup` memasang paket, membangun aplikasi, dan menyiapkan database.
-4. `nimbus start`, lalu buka http://localhost:3000 (atau `nimbus open`).
+1. Copy `.env.example` to `.env`, then fill in `PGPASSWORD`.
+2. Install the `nimbus` command once from the project folder: `npm link`.
+3. `nimbus setup` installs packages, builds the app, and sets up the database.
+4. `nimbus start`, then open http://localhost:3000 (or `nimbus open`).
 
-Tanpa `npm link`, pakai `node bin/nimbus.mjs <perintah>`. Setelah kode berubah, jalankan `nimbus setup` lagi. Untuk development, cukup `npm run dev` (pasang paket, migrasi database, lalu hot reload API, worker, dan web).
+Without `npm link`, use `node bin/nimbus.mjs <command>`. After the code changes, run `nimbus setup` again. For development, `npm run dev` is enough (installs packages, migrates the database, then hot-reloads the API, worker, and web).
 
-### Perintah `nimbus`
+### The `nimbus` command
 
-`nimbus` menjalankan API, worker, link berbagi, dan web di latar belakang tanpa jendela terminal. Dijalankan tanpa perintah, `nimbus` membuka menu interaktif (↑↓ pilih, Enter jalankan, `q` keluar). `nimbus help` menampilkan daftar perintah.
+`nimbus` runs the API, worker, share links, and web in the background without a terminal window. Run with no command, `nimbus` opens an interactive menu (↑↓ choose, Enter run, `q` quit). `nimbus help` lists the commands.
 
-| Perintah | Fungsi |
+| Command | What it does |
 |---|---|
-| `nimbus setup` | Pasang paket, bangun, dan siapkan database |
-| `nimbus start` | Jalankan semua layanan. Menunggu PostgreSQL siap |
-| `nimbus stop` / `nimbus restart` | Hentikan atau mulai ulang, hanya proses yang dijalankan `nimbus` |
-| `nimbus status` | Lihat layanan yang berjalan |
-| `nimbus logs api -f` | Baca log (`api`, `worker`, `share`, `web`), `-f` untuk mengikuti |
-| `nimbus open` | Buka Nimbus di browser |
-| `nimbus autostart on` | Jalan otomatis setiap login Windows lewat Task Scheduler, tanpa jendela. `off` untuk mematikan |
-| `nimbus doctor` | Periksa Node, `.env`, ffmpeg, exiftool, PostgreSQL, dan folder data |
-| `nimbus menu` | Buka menu interaktif |
+| `nimbus setup` | Install packages, build, and set up the database |
+| `nimbus start` | Start all services. Waits for PostgreSQL to be ready |
+| `nimbus stop` / `nimbus restart` | Stop or restart, only the processes started by `nimbus` |
+| `nimbus status` | Show the running services |
+| `nimbus logs api -f` | Read a log (`api`, `worker`, `share`, `web`), `-f` to follow |
+| `nimbus open` | Open Nimbus in the browser |
+| `nimbus autostart on` | Start automatically at every Windows sign-in through Task Scheduler, without a window. `off` turns it off |
+| `nimbus doctor` | Check Node, `.env`, ffmpeg, exiftool, PostgreSQL, and the data folder |
+| `nimbus menu` | Open the interactive menu |
 
-Port bawaan 3000 (API dan pintu masuk), 3001 (web), dan 3100 (link berbagi) bisa diubah lewat `PORT`, `WEB_PORT`, dan `SHARE_PORT` di `.env`. Status dan log disimpan di folder `.nimbus/`, yang diabaikan Git.
+The default ports 3000 (API and entry point), 3001 (web), and 3100 (share links) can be changed through `PORT`, `WEB_PORT`, and `SHARE_PORT` in `.env`. Status and logs are kept in the `.nimbus/` folder, which Git ignores.
 
-## Membuka dari HP
+## Opening it from a phone
 
-Nimbus hanya dibuka lewat Tailscale. Setelah Tailscale terpasang dan login di laptop dan HP:
+Nimbus is only opened through Tailscale. Once Tailscale is installed and signed in on the laptop and the phone:
 
 ```powershell
 tailscale serve --bg 3000
 ```
 
-## Link berbagi
+## Share links
 
-Link berbagi dilayani server terpisah di port 3100 yang hanya bisa membaca isi link. Hanya port ini yang boleh dibuka ke internet:
+Share links are served by a separate server on port 3100 that can only read what a link contains. Only this port should be opened to the internet:
 
 ```powershell
 tailscale funnel --bg --https=8443 3100
 ```
 
-Isi `SHARE_URL` di `.env` dengan alamat yang ditampilkan, misalnya `https://laptop.nama-tailnet.ts.net:8443`, lalu jalankan ulang Nimbus. Untuk menutupnya: `tailscale funnel --https=8443 off`.
+Set `SHARE_URL` in `.env` to the address shown, for example `https://laptop.your-tailnet.ts.net:8443`, then restart Nimbus. To close it: `tailscale funnel --https=8443 off`.
 
-## Impor dari iCloud
+## Importing from iCloud
 
-Pasang [icloudpd](https://github.com/icloud-photos-downloader/icloud_photos_downloader/releases) di PATH, atau isi `ICLOUDPD` di `.env` dengan lokasi filenya. Halaman Impor menampilkan perintah login. Nimbus hanya menyalin, isi iCloud tidak diubah.
+Install [icloudpd](https://github.com/icloud-photos-downloader/icloud_photos_downloader/releases) on PATH, or set `ICLOUDPD` in `.env` to the file's location. The Import page shows the sign-in command. Nimbus only copies, and never changes what is in iCloud.
 
-ZIP atau folder dari Apple dibaca lewat halaman Impor. File yang ditaruh di folder pantau masuk otomatis.
+A ZIP or folder from Apple is read through the Import page. Files placed in the watch folder (`inbox/watch` inside `DATA_DIR`) are imported automatically.
 
-## Pengenalan wajah
+## Face recognition
 
-Halaman Orang mengelompokkan wajah di laptop memakai model yang diunduh sekali ke folder `models` di dalam `DATA_DIR`:
+The People page groups faces on the laptop using a model downloaded once into the `models` folder inside `DATA_DIR`:
 
 ```powershell
 npm run models
 ```
 
-Modelnya adalah [buffalo_s](https://huggingface.co/immich-app/buffalo_s). Lisensi buffalo_s hanya untuk pemakaian nonkomersial.
+The model is [buffalo_s](https://huggingface.co/immich-app/buffalo_s). The buffalo_s license is for non-commercial use only.
 
-## Cadangan
+## Backups
 
-Database dicadangkan tiap hari ke `backups/db` di dalam `DATA_DIR`, tujuh terakhir disimpan. Foto dan file tidak ikut dicadangkan, jadi salin `DATA_DIR` ke disk lain secara berkala.
+The database is backed up every day to `backups/db` inside `DATA_DIR`, and the last seven are kept. Photos and files are not backed up, so copy `DATA_DIR` to another disk regularly.
 
-## Susunan
+## Layout
 
-- `apps/server`: API, pintu masuk di port 3000, dan worker yang memproses foto.
-- `apps/server/src/share`: server link berbagi di port 3100.
-- `apps/web`: tampilan Next.js di port 3001, dibuka lewat port 3000.
-- `packages/shared`: bentuk data yang dipakai bersama.
-- `spikes/fase-0`: uji coba pemasangan Live Photo.
+- `apps/server`: the API, the entry point on port 3000, and the worker that processes photos.
+- `apps/server/src/share`: the share link server on port 3100.
+- `apps/web`: the Next.js interface on port 3001, opened through port 3000.
+- `packages/shared`: the data shapes used by both.
+- `spikes/fase-0`: an experiment in pairing Live Photos.
 
-## Lokasi penyimpanan
+## Storage location
 
-`DATA_DIR` di `.env` adalah lokasi bawaan. Dari **Pengaturan > Lokasi penyimpanan** semua data bisa dipindah sekaligus ke folder atau drive lain: foto dan video asli (`library`), thumbnail dan hasil konversi (`thumbs`, `encoded-video`), Drive (`drive`, `drive-trash`), dan cadangan database (`backups`). Folder impor, model AI, dan data akun tetap di `DATA_DIR`.
+`DATA_DIR` in `.env` is the default location. From **Settings > Storage location** all data can be moved at once to another folder or drive: the original photos and videos (`library`), thumbnails and conversions (`thumbs`, `encoded-video`), Drive (`drive`, `drive-trash`), and database backups (`backups`). The import folders, AI models, and account data stay in `DATA_DIR`.
 
-- Tujuan harus folder kosong (atau belum ada) dan jalur lengkap di komputer server, misalnya `E:\Nimbus`.
-- Data disalin dulu. Folder lama tetap utuh sampai Anda menekan **Hapus data lama**.
-- Pilihan disimpan di `DATA_DIR\storage.json`, dan server serta worker langsung memakainya tanpa restart.
-- Nimbus menolak memulai kalau masih ada file yang diproses. Jangan mengunggah selama pemindahan.
+- The destination must be an empty folder (or one that doesn't exist yet) and a full path on the server computer, for example `E:\Nimbus`.
+- The data is copied first. The old folder stays intact until you press **Delete old data**.
+- The choice is saved in `DATA_DIR\storage.json`, and the server and worker use it right away without a restart.
+- Nimbus refuses to start a move while files are still being processed. Don't upload during a move.

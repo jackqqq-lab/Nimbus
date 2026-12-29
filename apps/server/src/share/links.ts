@@ -13,7 +13,7 @@ const MAX_DAYS = 90;
 export type NewLink = {
   albumId?: string;
   nodeId?: string;
-  /** Satu foto atau video: dibagikan lewat album sendiri yang berisi hanya item itu. */
+  /** One photo or video: shared through its own album that contains only that item. */
   assetId?: string;
   days: number;
   password: string | null;
@@ -24,8 +24,8 @@ const linkUrl = (token: string) => `${config.shareUrl}/s/${token}`;
 
 export async function createLink(ownerId: string, { albumId, nodeId, assetId, days, password, allowDownload }: NewLink) {
   if (!Number.isInteger(days) || days < 1 || days > MAX_DAYS)
-    throw new BadRequestException(`Masa berlaku 1 sampai ${MAX_DAYS} hari`);
-  if (password !== null && password.length < 6) throw new BadRequestException("Password minimal 6 karakter");
+    throw new BadRequestException(`Validity must be 1 to ${MAX_DAYS} days`);
+  if (password !== null && password.length < 6) throw new BadRequestException("Password must be at least 6 characters");
   if (assetId) {
     const [asset] = await db
       .select({ name: assets.originalName })

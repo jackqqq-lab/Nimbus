@@ -52,26 +52,26 @@ export const assets = pgTable(
     originalName: text("original_name").notNull(),
     checksum: text("checksum").notNull(),
     size: bigint("size", { mode: "number" }).notNull(),
-    // Waktu setempat tanpa zona, supaya foto tetap di hari saat ia diambil.
+    // Local time without a zone, so a photo stays on the day it was taken.
     takenLocal: timestamp("taken_local", { mode: "string" }).notNull(),
     width: integer("width"),
     height: integer("height"),
     duration: real("duration"),
-    // Nilainya sama di foto dan video dari satu Live Photo.
+    // The same value on the photo and the video of one Live Photo.
     contentIdentifier: text("content_identifier"),
-    // Diisi di foto, menunjuk ke video pasangannya. Video itu disembunyikan dari timeline.
+    // Set on the photo, pointing to its paired video. That video is hidden from the timeline.
     liveVideoId: uuid("live_video_id")
       .unique()
       .references((): AnyPgColumn => assets.id, { onDelete: "set null" }),
     isHidden: boolean("is_hidden").notNull().default(false),
-    // Pasangan diatur sendiri oleh pengguna, jadi tidak boleh diubah otomatis.
+    // The pairing is set by the user, so it must not be changed automatically.
     liveManual: boolean("live_manual").notNull().default(false),
     isFavorite: boolean("is_favorite").notNull().default(false),
     isArchived: boolean("is_archived").notNull().default(false),
-    // Terisi selama item ada di Sampah.
+    // Set while the item is in the Trash.
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     source: text("source").notNull().default("upload"),
-    // Terisi setelah isi foto dan wajahnya dibaca model AI.
+    // Set after the photo's contents and faces have been read by the AI model.
     analyzedAt: timestamp("analyzed_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
@@ -95,7 +95,7 @@ export const assetExif = pgTable("asset_exif", {
   focalLength: real("focal_length"),
   latitude: doublePrecision("latitude"),
   longitude: doublePrecision("longitude"),
-  // Nama tempat dari koordinat. null: belum dicari, "": dicari tapi tidak ada hasilnya.
+  // The place name from the coordinates. null: not looked up yet, "": looked up but nothing found.
   place: text("place"),
 });
 
@@ -118,7 +118,7 @@ export const faces = pgTable(
     personId: uuid("person_id")
       .notNull()
       .references(() => people.id, { onDelete: "cascade" }),
-    // Kotak wajah, 0 sampai 1 relatif terhadap foto.
+    // The face box, 0 to 1 relative to the photo.
     x: real("x").notNull(),
     y: real("y").notNull(),
     width: real("width").notNull(),
@@ -167,7 +167,7 @@ export const importRuns = pgTable("import_runs", {
   finishedAt: timestamp("finished_at", { withTimezone: true }),
 });
 
-/** File dari icloudpd yang sudah diimpor, supaya tidak dibaca ulang atau muncul lagi setelah dihapus. */
+/** Files from icloudpd that have been imported, so they aren't read again or reappear after being deleted. */
 export const importedFiles = pgTable("imported_files", {
   path: text("path").primaryKey(),
   size: bigint("size", { mode: "number" }).notNull(),
@@ -190,12 +190,12 @@ export const driveNodes = pgTable(
     isFolder: boolean("is_folder").notNull(),
     size: bigint("size", { mode: "number" }).notNull().default(0),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-    // Hanya diisi di item yang dihapus langsung, bukan di isi foldernya.
+    // Only set on an item that was deleted directly, not on the contents of its folder.
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (t) => [
     index("drive_nodes_parent").on(t.parentId),
-    // NTFS tidak membedakan huruf besar dan kecil.
+    // NTFS doesn't distinguish upper and lower case.
     uniqueIndex("drive_nodes_name")
       .on(t.ownerId, sql`coalesce(${t.parentId}, '00000000-0000-0000-0000-000000000000')`, sql`lower(${t.name})`)
       .where(sql`${t.deletedAt} is null`),

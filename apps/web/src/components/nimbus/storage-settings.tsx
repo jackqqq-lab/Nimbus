@@ -13,7 +13,7 @@ import { ApiError, api, postJson } from "@/lib/api";
 import { formatSize } from "@/lib/format";
 import { storageJobQuery, storageLocationQuery } from "@/lib/queries";
 
-/** Satu lokasi untuk foto asli, thumbnail, Drive, dan cadangan, dan pemindahannya ke folder atau drive lain. */
+/** One location for original photos, thumbnails, Drive, and backups, and moving it to another folder or drive. */
 export function StorageSettings() {
   const t = useTranslations("settings");
   const common = useTranslations("common");
@@ -26,7 +26,7 @@ export function StorageSettings() {
   const copying = job?.phase === "copying";
   const size = (bytes: number) => formatSize(locale, bytes);
 
-  // Lokasi, pemakaian, dan sisa ruang berubah begitu pemindahan selesai.
+  // The location, usage, and free space change as soon as the move finishes.
   const phase = job?.phase;
   useEffect(() => {
     if (phase === "done") {

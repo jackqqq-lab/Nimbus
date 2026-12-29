@@ -2,7 +2,7 @@ import { useTranslations } from "next-intl";
 import { DURATION, Spinner, ToastCard } from "./toast";
 import type { Uploads } from "@/lib/uploads";
 
-/** Kartu unggahan di `ProcessPopup`. */
+/** The upload card in `ProcessPopup`. */
 export function UploadPanel({ uploads }: { uploads: Uploads }) {
   const t = useTranslations();
   const { batch, active, finished } = uploads;

@@ -24,7 +24,7 @@ async function convert(asset: typeof assets.$inferSelect): Promise<void> {
     const preview = await makeImages(asset.path, { kind, displayP3 }, thumbnailPath(assetId), previewPath(assetId));
     if (kind === "video") await makeVideo(asset.path, encodedVideoPath(assetId));
 
-    // Ukuran di metadata belum memperhitungkan rotasi, sedangkan preview sudah.
+    // The size in the metadata doesn't account for rotation, while the preview does.
     const rotated = width !== null && height !== null && width > height !== preview.width > preview.height;
 
     await db
@@ -49,7 +49,7 @@ async function convert(asset: typeof assets.$inferSelect): Promise<void> {
       })
       .where(eq(assets.id, assetId));
   } catch (error) {
-    // Antrian masih akan mencoba ulang. Kalau berhasil, statusnya menjadi "ready".
+    // The queue will still retry. If it succeeds, the status becomes "ready".
     await db.update(assets).set({ status: "failed" }).where(eq(assets.id, assetId));
     throw error;
   }

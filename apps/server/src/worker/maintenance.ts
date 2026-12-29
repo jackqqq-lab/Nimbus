@@ -49,13 +49,13 @@ async function cleanUp(): Promise<void> {
   await db.delete(sharedLinks).where(lt(sharedLinks.expiresAt, new Date()));
 }
 
-/** Menjalankan tugas sekarang, lalu mengulangnya. Giliran berikutnya dihitung setelah tugas selesai. */
+/** Runs the task now, then repeats it. The next turn is counted after the task finishes. */
 function repeat(name: string, every: number, task: () => Promise<void>): void {
   const run = async () => {
     try {
       await task();
     } catch (error) {
-      console.error(`${name} gagal:`, error);
+      console.error(`${name} failed:`, error);
     }
     setTimeout(run, every);
   };
@@ -63,8 +63,8 @@ function repeat(name: string, every: number, task: () => Promise<void>): void {
 }
 
 export function startMaintenance(boss: PgBoss): void {
-  repeat("Folder pantau", MINUTE, () => scanWatchFolder(boss));
-  repeat("Analisis foto", MINUTE / 4, analyzePending);
+  repeat("Watch folder", MINUTE, () => scanWatchFolder(boss));
+  repeat("Photo analysis", MINUTE / 4, analyzePending);
   repeat("Sinkron iCloud", HOUR, () => syncIcloud(boss));
   repeat("Bersih-bersih", HOUR, cleanUp);
   repeat("Cadangan database", HOUR, backupDatabase);

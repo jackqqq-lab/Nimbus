@@ -14,7 +14,7 @@ import { mapQuery } from "@/lib/queries";
 
 const CELL = 72;
 const ICON = 56;
-// Kira-kira 10 meter, supaya foto di tepi kelompok tetap ikut terpilih.
+// About 10 meters, so photos at the edge of a cluster are still selected.
 const MARGIN = 0.0001;
 
 export default function MapPage() {
@@ -51,7 +51,7 @@ function PhotoMap({ points }: { points: MapPoint[] }) {
   useEffect(() => {
     let cleanUp = () => {};
     let cancelled = false;
-    // Leaflet memerlukan window, jadi baru dimuat di browser.
+    // Leaflet needs window, so it is only loaded in the browser.
     void import("leaflet").then(({ default: L }) => {
       if (cancelled || !container.current) return;
       const map = L.map(container.current, { worldCopyJump: true });

@@ -5,7 +5,7 @@ import { lastPickDir, rememberPick } from "./last-pick.js";
 
 const run = promisify(execFile);
 
-// Folder awal dikirim sebagai literal PowerShell satu kutip, jadi kutipnya digandakan.
+// The starting folder is sent as a single-quoted PowerShell literal, so quotes are doubled.
 const SCRIPTS = {
   folder: (dir: string) => `$d = New-Object System.Windows.Forms.FolderBrowserDialog
 $d.ShowNewFolderButton = $true
@@ -17,12 +17,12 @@ $d.InitialDirectory = '${dir.replaceAll("'", "''")}'`,
 
 let open = false;
 
-/** Membuka jendela File Explorer di komputer tempat Nimbus berjalan, lalu mengembalikan pilihannya. */
+/** Opens a File Explorer window on the computer Nimbus runs on, then returns the choice. */
 async function pick(kind: keyof typeof SCRIPTS): Promise<string | null> {
-  if (process.platform !== "win32") throw new BadRequestException("Jendela pilihan hanya tersedia di Windows.");
-  if (open) throw new ConflictException("Jendela pilihan masih terbuka.");
+  if (process.platform !== "win32") throw new BadRequestException("The chooser window is only available on Windows.");
+  if (open) throw new ConflictException("The chooser window is still open.");
   open = true;
-  // Jendela induk tak terlihat dan paling depan, supaya dialognya tidak tertutup browser.
+  // An invisible, topmost owner window, so the dialog isn't hidden behind the browser.
   const script = `Add-Type -AssemblyName System.Windows.Forms
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $owner = New-Object System.Windows.Forms.Form -Property @{ TopMost = $true; ShowInTaskbar = $false; Opacity = 0; StartPosition = 'CenterScreen' }
@@ -49,7 +49,7 @@ export class SystemController {
   @HttpCode(200)
   @Post("pick")
   async pick(@Body("kind") kind: unknown) {
-    if (kind !== "folder" && kind !== "zip") throw new BadRequestException("Jenis pilihan tidak dikenal.");
+    if (kind !== "folder" && kind !== "zip") throw new BadRequestException("Unknown chooser type.");
     return { path: await pick(kind) };
   }
 }

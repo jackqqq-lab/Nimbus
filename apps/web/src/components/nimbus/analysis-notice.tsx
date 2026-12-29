@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { analysisQuery } from "@/lib/queries";
 
-/** Cara memasang model wajah kalau belum ada. Kemajuan analisis tampil di `ProcessPopup`. */
+/** How to install the face models when they are missing. Analysis progress is shown in `ProcessPopup`. */
 export function AnalysisNotice() {
   const t = useTranslations("people");
   const { data } = useQuery(analysisQuery);

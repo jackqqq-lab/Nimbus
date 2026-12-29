@@ -80,7 +80,7 @@ function SignedIn({ children }: { children: ReactNode }) {
   const t = useTranslations();
   const router = useRouter();
   const pathname = usePathname();
-  // Disimpan di sini supaya upload tetap berjalan saat pindah halaman.
+  // Kept here so uploads keep running when navigating between pages.
   const uploads = useUploads();
   const storage = useQuery(storageQuery).data;
   const importing = useQuery(importsQuery).data?.some((run) => run.status === "running");

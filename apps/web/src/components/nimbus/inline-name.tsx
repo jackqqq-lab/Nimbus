@@ -4,16 +4,16 @@ import { useRef } from "react";
 
 type Props = {
   value: string;
-  /** Teks saat belum ada nama. */
+  /** Text shown while there is no name yet. */
   placeholder?: string;
   editing: boolean;
   onEditing: (editing: boolean) => void;
-  /** Dipanggil dengan nama baru saat disimpan (Enter atau klik di luar). Pemanggil meminta konfirmasi lebih dulu. */
+  /** Called with the new name when saved (Enter or a click outside). The caller asks for confirmation first. */
   onCommit: (name: string) => void;
   label: string;
 };
 
-/** Nama yang diganti di tempat: klik dua kali, ketik, Enter menyimpan, Esc membatalkan. */
+/** A name edited in place: double-click, type, Enter saves, Esc cancels. */
 export function EditableName({ value, placeholder = "", editing, onEditing, onCommit, label }: Props) {
   const done = useRef(false);
 
@@ -38,7 +38,7 @@ export function EditableName({ value, placeholder = "", editing, onEditing, onCo
     done.current = true;
     onEditing(false);
     const next = name.trim();
-    // Ditunda: Enter yang sama jangan ikut menekan tombol dialog yang baru mendapat fokus.
+    // Deferred: the same Enter must not also press the button of the dialog that just received focus.
     if (next && next !== value) window.setTimeout(() => onCommit(next), 80);
   };
 

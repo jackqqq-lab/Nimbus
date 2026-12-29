@@ -14,9 +14,9 @@ const video = (path: string, contentId: string | null): MediaFile => ({
   contentId,
 });
 
-test("memasangkan foto dan video dengan contentId sama, walau nama file beda", () => {
+test("pairs a photo and video with the same contentId, even if the file names differ", () => {
   const p = photo("IMG_0001.HEIC", "AAA");
-  const v = video("liburan.MOV", "AAA");
+  const v = video("holiday.MOV", "AAA");
 
   assert.deepEqual(pairByContentId([p, v]), {
     pairs: [{ photo: p, video: v }],
@@ -24,14 +24,14 @@ test("memasangkan foto dan video dengan contentId sama, walau nama file beda", (
   });
 });
 
-test("urutan file tidak berpengaruh", () => {
+test("the file order doesn't matter", () => {
   const p = photo("IMG_0001.HEIC", "AAA");
   const v = video("IMG_0001.MOV", "AAA");
 
   assert.deepEqual(pairByContentId([v, p]).pairs, [{ photo: p, video: v }]);
 });
 
-test("nama sama tetapi contentId beda tidak dipasangkan", () => {
+test("the same name but a different contentId isn't paired", () => {
   const p = photo("IMG_0001.HEIC", "AAA");
   const v = video("IMG_0001.MOV", "BBB");
 
@@ -43,7 +43,7 @@ test("nama sama tetapi contentId beda tidak dipasangkan", () => {
   assert.ok(result.unpaired.includes(v));
 });
 
-test("dua file tanpa contentId tidak dianggap pasangan", () => {
+test("two files without a contentId aren't treated as a pair", () => {
   const p = photo("IMG_0002.JPG", null);
   const v = video("IMG_0002.MOV", null);
 

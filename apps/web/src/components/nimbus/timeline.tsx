@@ -19,10 +19,10 @@ import { useToast } from "./toast";
 
 const GAP = 3;
 const HEADER_HEIGHT = 52;
-// Ruang untuk header yang mengambang di atas grid.
+// Room for the header that floats above the grid.
 const TOOLBAR_SPACE = 92;
 
-/** Tinggi baris yang dituju untuk ukuran thumbnail 1 sampai 5, di layar lebar. Layar sempit memakai sebagian darinya. */
+/** The target row height for thumbnail sizes 1 to 5 on a wide screen. Narrow screens use a fraction of it. */
 const TARGET_HEIGHT = [110, 150, 200, 260, 340];
 
 /** Makin jauh zoom-nya, makin kecil fotonya. */
@@ -39,16 +39,16 @@ type Props = {
   filter: string;
   view: LibraryView;
   zoom: Zoom;
-  /** Ukuran thumbnail, 1 sampai 5. */
+  /** The thumbnail size, 1 to 5. */
   grid: number;
   selected: ReadonlySet<string>;
   onToggle: (id: string) => void;
-  /** Memilih hanya satu foto, mengganti pilihan sebelumnya. */
+  /** Selects only one photo, replacing the previous selection. */
   onOnly: (id: string) => void;
-  /** Klik kanan saat mode pilih: menu untuk seluruh pilihan. */
+  /** Right-click in select mode: the menu for the whole selection. */
   onContextMenu: (point: Point) => void;
   onAdd: (ids: string[]) => void;
-  /** Bulan yang punya foto dan posisi sekarang, untuk pemilih bulan di header. */
+  /** The months that have photos and the current position, for the month picker in the header. */
   onDates: (nav: DatesNav | null) => void;
 };
 
@@ -57,7 +57,7 @@ export function Timeline({ days, filter, view, zoom, grid, selected, onToggle, o
   const locale = useLocale();
   const client = useQueryClient();
   const toast = useToast();
-  /** Foto yang terakhir diklik untuk dipilih, awal dari rentang Shift+klik. */
+  /** The photo last clicked to select, the start of a Shift+click range. */
   const anchor = useRef<Position | null>(null);
   const container = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, target: 200, top: 0 });
@@ -123,7 +123,7 @@ export function Timeline({ days, filter, view, zoom, grid, selected, onToggle, o
   const firstVisible = items.find((item) => item.end > scrollTop + TOOLBAR_SPACE);
   const activeMonth = firstVisible && rows[firstVisible.index]?.month;
 
-  // Letak tiap bulan dalam jarak gulir, supaya penggaris sejajar dengan isi halaman.
+  // Where each month sits in scroll distance, so the ruler lines up with the page content.
   const maxScroll = size.width > 0 ? Math.max(1, virtualizer.getTotalSize() + size.top - window.innerHeight) : 1;
   const marks = useMemo(() => {
     let y = 0;
@@ -144,14 +144,14 @@ export function Timeline({ days, filter, view, zoom, grid, selected, onToggle, o
   }, [hasMonths, months, activeMonth, virtualizer, onDates]);
   useEffect(() => () => onDates(null), [onDates]);
 
-  // Tombol kembali di HP menutup viewer, bukan keluar dari halaman.
+  // The back button on a phone closes the viewer instead of leaving the page.
   const openAt = (position: Position, info = false) => {
     setOpenInfo(info);
     window.history.pushState(null, "", window.location.href);
     setOpen(position);
   };
   const close = useCallback(() => window.history.back(), []);
-  // Tile dibuat dengan `memo`, jadi pengendali terbaru diberikan lewat ref yang tetap.
+  // Tiles are built with `memo`, so the latest handlers are passed through a stable ref.
   const tileActions = useRef<TileActions>({ select: () => {}, open: () => {}, selectionMenu: () => {} });
   tileActions.current = {
     select: (position, id, mode) => void select(position, id, mode),

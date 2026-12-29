@@ -6,10 +6,10 @@ import { Toast } from "@base-ui/react/toast";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Button, buttonStyle } from "@/components/ui/button";
 
-/** Empat nada: biru untuk biasa, hijau untuk berhasil, kuning untuk peringatan, merah untuk gagal atau bahaya. */
+/** Four tones: blue for normal, green for success, yellow for warning, red for failure or danger. */
 export type Kind = "info" | "success" | "warning" | "danger";
 
-/** Nama jenis di Base UI. */
+/** The type name in Base UI. */
 const TYPE: Record<Kind, string> = { info: "info", success: "success", warning: "warning", danger: "error" };
 const KIND = Object.fromEntries(Object.entries(TYPE).map(([kind, type]) => [type, kind])) as Record<string, Kind>;
 
@@ -24,21 +24,21 @@ export type ToastAction = { label: string; onClick: () => void; danger?: boolean
 
 type CardProps = {
   kind?: Kind;
-  /** Ganti ikon bawaan nada, misalnya spinner untuk proses. */
+  /** Replace the tone's default icon, for example a spinner for a process. */
   icon?: ReactNode;
   children: ReactNode;
-  /** 0 sampai 100. `null` berarti proses jalan tapi belum diketahui sisanya. Tanpa ini tidak ada bilah. */
+  /** 0 to 100. `null` means the process is running but its remainder isn't known. Without this there is no bar. */
   progress?: number | null;
   action?: ToastAction;
   /** Tombol tutup. */
   onClose?: () => void;
-  /** Hitung mundur: bilah menyusut selama `ms`, lalu kartu hilang lewat `onDone`. Berhenti saat kursor di atas kartu. */
+  /** Countdown: the bar shrinks over `ms`, then the card disappears via `onDone`. Pauses while the pointer is over the card. */
   countdown?: { ms: number; onDone: () => void };
-  /** Proses yang boleh disembunyikan: kartu mengecil jadi bulatan yang bisa dibuka lagi. */
+  /** A process that may be hidden: the card shrinks to a bubble that can be reopened. */
   hideable?: boolean;
 };
 
-/** Satu bentuk kartu untuk semua pemberitahuan dan proses, supaya ukuran, jarak, dan warnanya sama. */
+/** One card shape for all notifications and processes, so size, spacing, and color are the same. */
 export function ToastCard({ kind = "info", icon, children, progress, action, onClose, hideable, countdown }: CardProps) {
   const t = useTranslations("common");
   const [hidden, setHidden] = useState(false);
@@ -107,7 +107,7 @@ export function ToastCard({ kind = "info", icon, children, progress, action, onC
   );
 }
 
-/** Ikon putar untuk proses yang sedang berjalan. */
+/** A spinner icon for a running process. */
 export const Spinner = () => <LoaderCircle className="size-5 animate-spin" aria-hidden />;
 
 type ToastInput = { text: string; kind?: Kind; undo?: () => void };
@@ -118,7 +118,7 @@ const MAX = 4;
 const ToastContext = createContext<(toast: ToastInput) => void>(() => {});
 export const useToast = () => useContext(ToastContext);
 
-/** Satu pemberitahuan: ditumpuk dan digeser oleh Base UI, tampil dengan bentuk kartu yang sama seperti kartu proses. */
+/** One notification: stacked and shifted by Base UI, shown in the same card shape as the process cards. */
 function Stack() {
   const t = useTranslations("common");
   const { toasts, close } = Toast.useToastManager();
@@ -185,7 +185,7 @@ function Provider({ children, dock }: { children: ReactNode; dock?: ReactNode })
     },
     [add, t],
   );
-  // Kartu proses ada di bawah, tumpukan pemberitahuan menempel tepat di atasnya.
+  // The process card sits at the bottom, and the notification stack sits right above it.
   useEffect(() => {
     const element = dockBox.current;
     if (!element) return;
@@ -216,7 +216,7 @@ function Provider({ children, dock }: { children: ReactNode; dock?: ReactNode })
   );
 }
 
-/** Pojok kanan bawah: kartu proses (`dock`) di dasar, pemberitahuan bertumpuk di atasnya. */
+/** The bottom-right corner: the process card (`dock`) at the base, stacked notifications above it. */
 export function ToastProvider({ children, dock }: { children: ReactNode; dock?: ReactNode }) {
   return (
     <Toast.Provider limit={MAX}>

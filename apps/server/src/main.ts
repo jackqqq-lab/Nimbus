@@ -45,15 +45,15 @@ const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger
 app.setGlobalPrefix("api");
 app.disable("x-powered-by");
 app.use(webProxy);
-// Daftar id dari pilihan ribuan foto melebihi batas bawaan 100 KB.
+// An id list from a selection of thousands of photos exceeds the default 100 KB limit.
 app.useBodyParser("json", { limit: "2mb" });
 app.useBodyParser("urlencoded", { limit: "2mb", extended: false });
 
 const server = app.getHttpServer();
-// Upload video besar boleh lama, asalkan datanya masih mengalir.
+// A large video upload may take long, as long as the data keeps flowing.
 server.requestTimeout = 0;
 server.timeout = 5 * 60 * 1000;
 proxyWebSockets(server);
 
 await app.listen(config.port, "127.0.0.1");
-console.log(`Nimbus siap di http://localhost:${config.port}`);
+console.log(`Nimbus ready at http://localhost:${config.port}`);

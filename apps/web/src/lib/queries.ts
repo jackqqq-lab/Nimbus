@@ -23,7 +23,7 @@ import { api } from "./api";
 
 export const meQuery = queryOptions({ queryKey: ["me"], queryFn: () => api<AuthState>("/auth/me") });
 
-/** `filter` adalah query string yang sama untuk timeline, album, sampah, dan pencarian. */
+/** `filter` is the same query string for the timeline, albums, trash, and search. */
 export const daysQuery = (filter: string) =>
   queryOptions({
     queryKey: ["timeline", "days", filter],

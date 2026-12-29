@@ -15,18 +15,18 @@ export const EmptyState = ({ icon: Icon = ImageIcon, title, action, children }: 
 
 type SkeletonProps = { count: number; className: string };
 
-/** Kotak abu-abu seukuran konten yang sedang dimuat. */
+/** A gray box the size of the content being loaded. */
 export const Skeletons = ({ count, className }: SkeletonProps) =>
   Array.from({ length: count }, (_, index) => (
     <div key={index} aria-hidden className={`animate-pulse bg-border ${className}`} />
   ));
 
-/** Satu balok abu-abu berdenyut. Dekoratif: pembaca layar mendapat teks dari `Loading`. */
+/** One pulsing gray block. Decorative: screen readers get their text from `Loading`. */
 export const Skeleton = ({ className = "" }: { className?: string }) => (
   <div aria-hidden className={`animate-pulse rounded-md bg-border ${className}`} />
 );
 
-/** Pembungkus area yang sedang dimuat: memberi tahu pembaca layar dan menjaga tinggi supaya halaman tidak melompat. */
+/** A wrapper for an area being loaded: informs screen readers and keeps the height so the page doesn't jump. */
 export function Loading({ label, className = "", children }: { label: string; className?: string; children: ReactNode }) {
   return (
     <div role="status" aria-busy="true" className={className}>
@@ -36,7 +36,7 @@ export function Loading({ label, className = "", children }: { label: string; cl
   );
 }
 
-/** Kartu pengaturan yang sedang dimuat: judul, beberapa baris, dan satu tombol. */
+/** A settings card being loaded: a title, a few lines, and one button. */
 export const CardSkeleton = ({ lines = 3 }: { lines?: number }) => (
   <div aria-hidden className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface p-5">
     <Skeleton className="h-6 w-1/3" />
@@ -47,7 +47,7 @@ export const CardSkeleton = ({ lines = 3 }: { lines?: number }) => (
   </div>
 );
 
-/** Satu baris daftar: teks dua baris di kiri, tombol di kanan. */
+/** One list row: two lines of text on the left, a button on the right. */
 export const RowSkeleton = () => (
   <div aria-hidden className="flex items-center gap-3 rounded-lg border border-border bg-surface p-4">
     <div className="flex flex-1 flex-col gap-2">
@@ -58,7 +58,7 @@ export const RowSkeleton = () => (
   </div>
 );
 
-/** Kartu album atau orang: sampul persegi dan dua baris teks. */
+/** An album or person card: a square cover and two lines of text. */
 export const TileCardSkeleton = ({ round = false }: { round?: boolean }) => (
   <div aria-hidden className="flex flex-col gap-2 p-2">
     <Skeleton className={`aspect-square w-full ${round ? "rounded-full" : "rounded-xl"}`} />

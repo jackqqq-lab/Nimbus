@@ -40,7 +40,7 @@ const EMPTY: Batch = { totalBytes: 0, sentBytes: 0, total: 0, created: 0, duplic
 
 const finishedCount = (batch: Batch) => batch.created + batch.duplicates + batch.failed.length;
 
-// fetch belum bisa melaporkan progres upload, jadi di sini memakai XMLHttpRequest.
+// fetch can't report upload progress yet, so XMLHttpRequest is used here.
 function sendPhoto(file: File, onProgress: (sent: number) => void): Promise<UploadResult> {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();

@@ -8,21 +8,21 @@ const raw = [
   { day: "2026-11-30", count: 2 },
   { day: "2025-01-01", count: 1 },
 ];
-// Semua foto persegi dan lebar 300 dengan tinggi sasaran 100, jadi tiga foto per baris.
+// All photos are square and 300 wide with a target height of 100, so three photos per row.
 const days = raw.map((day) => ({ ...day, ratios: Array<number>(day.count).fill(1) }));
 const layout = (zoom: "day" | "month" | "year" | "all") => buildLayout(days, 300, 100, 0, zoom);
 
 const shape = (zoom: "day" | "month" | "year" | "all") =>
   layout(zoom).rows.map((row) => (row.type === "header" ? row.day : row.count));
 
-test("baris dikelompokkan sesuai zoom dan tidak menyisakan celah di tengah kelompok", () => {
+test("rows are grouped by zoom and leave no gap in the middle of a group", () => {
   assert.deepEqual(shape("day"), ["2026-12-19", 3, 1, "2026-12-01", 1, "2026-11-30", 2, "2025-01-01", 1]);
   assert.deepEqual(shape("month"), ["2026-12-19", 3, 2, "2026-11-30", 2, "2025-01-01", 1]);
   assert.deepEqual(shape("year"), ["2026-12-19", 3, 3, 1, "2025-01-01", 1]);
   assert.deepEqual(shape("all"), [3, 3, 2]);
 });
 
-test("setiap foto muncul tepat sekali dan firstRow menunjuk baris awal bulannya", () => {
+test("every photo appears exactly once and firstRow points to the month's first row", () => {
   for (const zoom of ["day", "month", "year", "all"] as const) {
     const { rows, months } = layout(zoom);
     const seen = rows.flatMap((row) =>
@@ -41,7 +41,7 @@ test("setiap foto muncul tepat sekali dan firstRow menunjuk baris awal bulannya"
   }
 });
 
-test("rentang pilihan sama dari dua arah dan melewati batas bulan", () => {
+test("a selection range is the same from both directions and crosses month boundaries", () => {
   const { months } = layout("day");
   const a = { month: "2026-12", offset: 3 };
   const b = { month: "2025-01", offset: 0 };
@@ -55,7 +55,7 @@ test("rentang pilihan sama dari dua arah dan melewati batas bulan", () => {
   assert.deepEqual(runsBetween(months, a, a), [{ ...a, count: 1 }]);
 });
 
-test("foto lebar dan sempit mengisi baris sampai selebar halaman", () => {
+test("wide and narrow photos fill the row up to the page width", () => {
   const wide = [{ day: "2026-12-19", count: 3, ratios: [2, 1, 1] }];
   const { rows } = buildLayout(wide, 400, 100, 0, "all");
   const row = rows[0]!;

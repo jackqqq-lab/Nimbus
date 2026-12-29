@@ -7,13 +7,13 @@ import { config, readStorageFile, storageFile, storageRoot } from "../config.js"
 import { db } from "../db/client.js";
 import { assets } from "../db/schema.js";
 
-/** Folder data di bawah satu folder induk. Susunannya sama di lokasi lama maupun baru. */
+/** The data folders under one parent folder. The layout is the same at the old and the new location. */
 const FOLDERS = ["library", "thumbs", "encoded-video", "drive", "drive-trash", join("backups", "db")];
 const foldersIn = (base: string) => FOLDERS.map((name) => join(base, name));
 
 type FileEntry = { path: string; size: number };
 
-/** Semua file di bawah satu folder. Folder yang belum ada dianggap kosong. */
+/** All files under one folder. A folder that doesn't exist counts as empty. */
 export async function listFiles(folder: string): Promise<FileEntry[]> {
   let names: string[];
   try {
@@ -31,7 +31,7 @@ export async function listFiles(folder: string): Promise<FileEntry[]> {
   return found.flat();
 }
 
-/** Menyalin semua file. File yang sudah ada di tujuan dengan ukuran sama dilewati, jadi aman diulang. */
+/** Copies all files. A file already at the destination with the same size is skipped, so it is safe to repeat. */
 export async function copyTree(from: string, to: string, onBytes?: (bytes: number) => void): Promise<void> {
   for (const file of await listFiles(from)) {
     const target = join(to, file.path);
@@ -47,7 +47,7 @@ export async function copyTree(from: string, to: string, onBytes?: (bytes: numbe
 const sum = (files: FileEntry[]) => files.reduce((total, file) => total + file.size, 0);
 const sizeOf = async (folders: string[]) => sum((await Promise.all(folders.map(listFiles))).flat());
 
-/** statfs butuh folder yang ada, jadi naik ke induk terdekat. */
+/** statfs needs a folder that exists, so go up to the nearest parent. */
 export async function diskOf(path: string) {
   for (let folder = path; ; folder = dirname(folder)) {
     try {
@@ -80,39 +80,39 @@ const inside = (parent: string, child: string) => {
   return path === "" || (!path.startsWith("..") && !isAbsolute(path));
 };
 
-/** Mengembalikan jalur tujuan yang sudah dirapikan, atau melempar pesan yang bisa dibaca pemilik. */
+/** Returns the cleaned-up destination path, or throws a message the owner can read. */
 async function checkTarget(input: unknown): Promise<string> {
-  if (typeof input !== "string" || !isAbsolute(input.trim())) throw new BadRequestException("Isi dengan jalur lengkap, misalnya E:\\Nimbus");
+  if (typeof input !== "string" || !isAbsolute(input.trim())) throw new BadRequestException("Enter the full path, for example E:\\Nimbus");
   const target = resolve(input.trim());
   const current = storageRoot();
-  if (target === current) throw new BadRequestException("Lokasi ini sudah dipakai.");
-  if (inside(current, target) || inside(target, current)) throw new BadRequestException("Lokasi baru tidak boleh berada di dalam lokasi lama, atau sebaliknya.");
+  if (target === current) throw new BadRequestException("This location is already in use.");
+  if (inside(current, target) || inside(target, current)) throw new BadRequestException("The new location can't be inside the old one, or the other way around.");
   const old = readStorageFile().leftover ?? [];
-  if (old.some((path) => inside(path, target) || inside(target, path))) throw new BadRequestException("Hapus dulu data lama dari pemindahan sebelumnya.");
+  if (old.some((path) => inside(path, target) || inside(target, path))) throw new BadRequestException("Delete the old data from the previous move first.");
   try {
-    if ((await readdir(target)).length > 0) throw new BadRequestException("Folder tujuan harus kosong.");
+    if ((await readdir(target)).length > 0) throw new BadRequestException("The destination folder must be empty.");
   } catch (error) {
     if (error instanceof BadRequestException) throw error;
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw new BadRequestException("Folder itu tidak bisa dibaca.");
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw new BadRequestException("That folder can't be read.");
   }
   try {
     await mkdir(target, { recursive: true });
-    const probe = join(target, ".nimbus-tulis");
+    const probe = join(target, ".nimbus-write");
     await writeFile(probe, "");
     await rm(probe);
   } catch {
-    throw new BadRequestException("Nimbus tidak bisa menulis ke folder itu.");
+    throw new BadRequestException("Nimbus can't write to that folder.");
   }
   return target;
 }
 
 export async function startMove(input: unknown): Promise<void> {
-  if (job?.phase === "copying") throw new ConflictException("Masih ada pemindahan yang berjalan.");
+  if (job?.phase === "copying") throw new ConflictException("A move is still running.");
   const [{ count }] = (await db.execute(sql`select count(*)::int as count from assets where status = 'processing'`)).rows as [{ count: number }];
-  if (count > 0) throw new ConflictException("Masih ada file yang diproses. Tunggu sampai selesai.");
+  if (count > 0) throw new ConflictException("Some files are still being processed. Wait until they finish.");
   const target = await checkTarget(input);
   const total = await sizeOf(foldersIn(storageRoot()));
-  if (total > (await diskOf(target)).free) throw new BadRequestException("Ruang kosong di tujuan tidak cukup.");
+  if (total > (await diskOf(target)).free) throw new BadRequestException("There isn't enough free space at the destination.");
 
   job = { target, phase: "copying", copied: 0, total, error: null };
   void run(target).catch((error: unknown) => {
@@ -125,7 +125,7 @@ async function run(target: string): Promise<void> {
   const from = foldersIn(current);
   const to = foldersIn(target);
   const state = job!;
-  // Salinan pertama bisa makan waktu lama, jadi yang masuk selama itu disusul di salinan kedua.
+  // The first copy can take a long time, so what arrives meanwhile is caught up in a second copy.
   for (const pass of [0, 1]) {
     for (const [index, source] of from.entries()) {
       await copyTree(source, to[index]!, pass === 0 ? (bytes) => (state.copied += bytes) : undefined);
@@ -138,24 +138,24 @@ async function run(target: string): Promise<void> {
     .where(sql`left(${assets.path}, ${old.length + 1}) = ${old + sep}`);
   const leftover = [...(readStorageFile().leftover ?? []), ...from];
   await writeFile(storageFile, JSON.stringify({ root: target, leftover }, null, 2));
-  // Menunggu tembolok baca 1 detik, supaya permintaan berikutnya sudah memakai lokasi baru.
+  // Waits out the 1-second read cache, so the next request already uses the new location.
   await new Promise((done) => setTimeout(done, 1100));
   job = { ...state, phase: "done" };
 }
 
-/** Menghapus folder lama sesudah pemilik yakin. Hanya yang tercatat sebagai sisa pemindahan. */
+/** Deletes the old folders once the owner is sure. Only those recorded as left over from a move. */
 export async function deleteLeftover(): Promise<void> {
   const file = readStorageFile();
-  if (!file.leftover) throw new BadRequestException("Tidak ada data lama untuk dihapus.");
+  if (!file.leftover) throw new BadRequestException("There is no old data to delete.");
   const current = storageRoot();
   for (const path of file.leftover) {
-    if (inside(path, current) || inside(current, path)) throw new ConflictException("Folder lama masih dipakai.");
+    if (inside(path, current) || inside(current, path)) throw new ConflictException("The old folder is still in use.");
   }
   for (const path of file.leftover) await rm(path, { recursive: true, force: true });
   await writeFile(storageFile, JSON.stringify({ root: file.root }, null, 2));
 }
 
-/** Pemindahan yang sudah selesai atau gagal dibersihkan dari status begitu dibaca pemilik. */
+/** A move that has finished or failed is cleared from the status once the owner has read it. */
 export function dismissJob(): void {
   if (job && job.phase !== "copying") job = null;
 }

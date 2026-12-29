@@ -3,46 +3,49 @@ import { join, resolve } from "node:path";
 
 function required(name: string): string {
   const value = process.env[name];
-  if (!value) throw new Error(`${name} belum diisi di file .env`);
+  if (!value) throw new Error(`${name} is not set in the .env file`);
   return value;
 }
 
-/** Installer PostgreSQL di Windows tidak menambahkan foldernya ke PATH. */
+/** The PostgreSQL installer on Windows doesn't add its folder to PATH. */
 function findPgDump(): string {
   const root = "C:\\Program Files\\PostgreSQL";
   try {
     const newest = readdirSync(root).sort((a, b) => Number(b) - Number(a))[0];
     if (newest) return join(root, newest, "bin", "pg_dump.exe");
   } catch {
-    // Bukan instalasi Windows biasa, jadi pakai yang ada di PATH.
+    // Not a regular Windows install, so use the one on PATH.
   }
   return "pg_dump";
 }
 
 const dataDir = resolve(required("DATA_DIR"));
 
-/** Pengaturan lokasi dari halaman Pengaturan. Dibaca server dan worker, jadi keduanya langsung mengikuti. */
+/** The location setting from the Settings page. Read by the server and the worker, so both follow it right away. */
 export const storageFile = join(dataDir, "storage.json");
 
-/** Folder lama yang masih ada setelah dipindah, menunggu dihapus pemilik. */
+/** The old folders that still exist after a move, waiting to be deleted by the owner. */
 export type StorageFile = { root?: string; leftover?: string[] };
 
 let cached: { at: number; value: StorageFile } = { at: 0, value: {} };
-/** Dibaca ulang paling cepat tiap detik, karena jalur file dipakai di setiap permintaan thumbnail. */
+/** Re-read at most once a second, because the file path is used on every thumbnail request. */
 export function readStorageFile(): StorageFile {
   if (Date.now() - cached.at < 1000) return cached.value;
   let value: StorageFile = {};
   try {
     value = JSON.parse(readFileSync(storageFile, "utf8")) as StorageFile;
   } catch {
-    // Belum pernah dipindah: semuanya di DATA_DIR.
+    // Never moved: everything is in DATA_DIR.
   }
   cached = { at: Date.now(), value };
   return value;
 }
 
-/** Folder induk foto asli, thumbnail, Drive, dan cadangan. Bawaannya DATA_DIR. */
+/** The parent folder of the original photos, thumbnails, Drive, and backups. Defaults to DATA_DIR. */
 export const storageRoot = (): string => readStorageFile().root ?? dataDir;
+
+/** The watch folder used to be named after its Indonesian word. */
+export const legacyWatchDir = join(dataDir, "inbox", "otomatis");
 
 export const config = {
   port: Number(process.env.PORT) || 3000,
@@ -54,7 +57,7 @@ export const config = {
   dataDir,
   inboxDir: join(dataDir, "inbox", "manual"),
   icloudDir: join(dataDir, "inbox", "icloud"),
-  watchDir: join(dataDir, "inbox", "otomatis"),
+  watchDir: join(dataDir, "inbox", "watch"),
   icloudSecretsDir: join(dataDir, "secrets", "icloud"),
   get driveDir() {
     return join(storageRoot(), "drive");

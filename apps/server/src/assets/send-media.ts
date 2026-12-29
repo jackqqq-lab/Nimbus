@@ -1,6 +1,6 @@
 import type { Response } from "express";
 
-// File turunan tidak pernah berubah untuk id yang sama, jadi aman disimpan browser.
+// A derived file never changes for the same id, so it is safe for the browser to cache.
 const CACHE_FOREVER = "private, max-age=31536000, immutable";
 
 export function sendMedia(response: Response, path: string, contentType: string): void {

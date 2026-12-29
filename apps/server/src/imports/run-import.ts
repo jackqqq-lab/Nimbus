@@ -1,5 +1,5 @@
 import { createReadStream, type Dirent } from "node:fs";
-import { mkdir, readdir, readFile, rm, stat } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, rm, stat } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
 import type { Readable } from "node:stream";
 import { text } from "node:stream/consumers";
@@ -11,7 +11,7 @@ import yauzl from "yauzl";
 import { kindFromName } from "../assets/files.js";
 import { ingest, ingestLinked } from "../assets/ingest.js";
 import { toLocalTime } from "../assets/local-time.js";
-import { config } from "../config.js";
+import { config, legacyWatchDir } from "../config.js";
 import { db } from "../db/client.js";
 import { assets, importedFiles, importRuns, users } from "../db/schema.js";
 import { downloadFromIcloud, ImportError, readIcloudSettings } from "./icloud.js";
@@ -19,7 +19,7 @@ import { type PhotoDetails, readPhotoDetails } from "./photo-details.js";
 
 const CANCEL_CHECK_MS = 1000;
 const SCAN_WHILE_DOWNLOADING_MS = 60_000;
-// File di folder pantau baru diambil setelah selesai disalin.
+// A file in the watch folder is only picked up after it has finished copying.
 const SETTLED_MS = 15_000;
 
 type Run = typeof importRuns.$inferSelect;
@@ -38,7 +38,7 @@ class Counter {
     try {
       this.totals[(await work()).duplicate ? "duplicates" : "created"]++;
     } catch (error) {
-      console.error(`Gagal mengimpor ${name}:`, error);
+      console.error(`Failed to import ${name}:`, error);
       this.totals.failed++;
       ok = false;
     }
@@ -63,6 +63,8 @@ async function* walk(folder: string): AsyncGenerator<string> {
 
 const isCsv = (name: string) => extname(name).toLowerCase() === ".csv";
 const isZip = (name: string) => extname(name).toLowerCase() === ".zip";
+/** iCloud edits (crops, filters) are downloaded next to the original. The original is the one used, so the photo isn't duplicated and the Live Photo stays intact. */
+export const isEditedCopy = (name: string) => /-adjusted\.[^.]+$/i.test(name);
 
 async function forEachEntry(
   path: string,
@@ -80,7 +82,7 @@ async function forEachEntry(
       zip.on("end", resolve);
       zip.on("entry", (entry: yauzl.Entry) => {
         const name = basename(entry.fileName);
-        // Berkas "._" dan __MACOSX hanya catatan macOS, bukan foto.
+        // "._" files and __MACOSX are only macOS metadata, not photos.
         const skip = entry.fileName.endsWith("/") || name.startsWith("._") || !wanted(name);
         const done = skip ? Promise.resolve() : visit(name, entry.getLastModDate(), () => openEntry(entry));
         done.then(() => zip.readEntry(), reject);
@@ -92,11 +94,11 @@ async function forEachEntry(
   }
 }
 
-/** Folder atau ZIP di laptop. Sumbernya hanya dibaca, tidak pernah diubah. */
+/** A folder or ZIP on the laptop. The source is only read, never changed. */
 async function importFolder(boss: PgBoss, run: Run, counter: Counter): Promise<void> {
   const source = run.path!;
   const info = await stat(source).catch(() => null);
-  if (!info) throw new ImportError("Folder atau file itu tidak ditemukan.");
+  if (!info) throw new ImportError("That folder or file was not found.");
 
   const files: string[] = [];
   if (info.isDirectory()) for await (const path of walk(source)) files.push(path);
@@ -109,8 +111,8 @@ async function importFolder(boss: PgBoss, run: Run, counter: Counter): Promise<v
       await forEachEntry(path, isCsv, async (_name, _date, open) =>
         readPhotoDetails(await text(await open()), details),
       ).catch((error) => {
-        console.error(`ZIP tidak terbaca: ${path}`, error);
-        throw new ImportError(`${basename(path)} tidak bisa dibuka. Unduh ulang file ZIP-nya.`);
+        console.error(`ZIP could not be read: ${path}`, error);
+        throw new ImportError(`${basename(path)} can't be opened. Download the ZIP file again.`);
       });
     }
   }
@@ -143,13 +145,13 @@ async function importFolder(boss: PgBoss, run: Run, counter: Counter): Promise<v
 
 async function importIcloud(boss: PgBoss, run: Run, counter: Counter): Promise<void> {
   const { username } = await readIcloudSettings();
-  if (!username) throw new ImportError("Email Apple belum diisi.");
+  if (!username) throw new ImportError("The Apple email hasn't been filled in.");
 
   const scan = async () => {
     for await (const path of walk(config.icloudDir)) {
       counter.signal.throwIfAborted();
       const name = basename(path);
-      if (!kindFromName(name)) continue;
+      if (!kindFromName(name) || isEditedCopy(name)) continue;
       const { size, mtime } = await stat(path);
       const [known] = await db.select().from(importedFiles).where(eq(importedFiles.path, path));
       if (known?.size === size) continue;
@@ -164,7 +166,7 @@ async function importIcloud(boss: PgBoss, run: Run, counter: Counter): Promise<v
     }
   };
 
-  // Unduhan pertama bisa berjam-jam, jadi yang sudah selesai dimasukkan sambil jalan.
+  // The first download can take hours, so what has finished is imported while it goes.
   let outcome: { error?: unknown } | undefined;
   const download = downloadFromIcloud(username, counter.signal).then(
     () => (outcome = {}),
@@ -182,7 +184,7 @@ async function importIcloud(boss: PgBoss, run: Run, counter: Counter): Promise<v
 }
 
 export async function runImport(boss: PgBoss, runId: string): Promise<void> {
-  // Impor yang dibatalkan sebelum gilirannya tidak dijalankan.
+  // An import cancelled before its turn doesn't run.
   const [run] = await db
     .update(importRuns)
     .set({ status: "running" })
@@ -190,7 +192,7 @@ export async function runImport(boss: PgBoss, runId: string): Promise<void> {
     .returning();
   if (!run) return;
 
-  // Pembatalan ditulis server API ke database, jadi dibaca dari sana.
+  // The cancellation is written to the database by the API server, so it is read from there.
   const cancel = new AbortController();
   const watch = setInterval(async () => {
     const [current] = await db
@@ -206,11 +208,11 @@ export async function runImport(boss: PgBoss, runId: string): Promise<void> {
   try {
     await (run.source === "icloud" ? importIcloud : importFolder)(boss, run, counter);
   } catch (cause) {
-    if (!(cause instanceof ImportError) && !cancel.signal.aborted) console.error("Impor gagal:", cause);
+    if (!(cause instanceof ImportError) && !cancel.signal.aborted) console.error("Import failed:", cause);
     error =
       cause instanceof ImportError
         ? cause.message
-        : "Impor berhenti karena kesalahan. Coba ulang, file yang sudah masuk akan dilewati.";
+        : "The import stopped because of an error. Try again, files that were already imported will be skipped.";
   } finally {
     clearInterval(watch);
   }
@@ -221,8 +223,12 @@ export async function runImport(boss: PgBoss, runId: string): Promise<void> {
     .where(and(eq(importRuns.id, runId), eq(importRuns.status, "running")));
 }
 
-/** Semua yang ditaruh di folder pantau diimpor, lalu dihapus dari folder itu setelah aman di library. */
+/** Keeps files the user left in the old folder: moves it over once, only if the new one doesn't exist yet. */
+export const adoptLegacyFolder = (from: string, to: string) => rename(from, to).catch(() => undefined);
+
+/** Everything placed in the watch folder is imported, then deleted from that folder once it is safe in the library. */
 export async function scanWatchFolder(boss: PgBoss): Promise<void> {
+  await adoptLegacyFolder(legacyWatchDir, config.watchDir);
   await mkdir(config.watchDir, { recursive: true });
   const [owner] = await db.select({ id: users.id }).from(users).limit(1);
   if (!owner) return;
@@ -241,7 +247,7 @@ export async function scanWatchFolder(boss: PgBoss): Promise<void> {
   }
 }
 
-/** Foto yang masih di Sampah belum aman: kalau Sampah dikosongkan, file ini satu-satunya salinannya. */
+/** A photo still in the Trash isn't safe yet: if the Trash is emptied, this file is the only copy. */
 export async function removeSettled(path: string, trashedAt: Date | null): Promise<void> {
   if (!trashedAt) await rm(path);
 }

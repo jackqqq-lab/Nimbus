@@ -38,7 +38,7 @@ type Props = {
   ids: string[];
   onClear: () => void;
   onRefresh: () => void;
-  /** Titik klik kanan saat mode pilih: membuka menu lengkap di sana. */
+  /** The right-click point in select mode: opens the full menu there. */
   context: Point | null;
   onContextDone: () => void;
   onSelectAll: () => void;
@@ -49,16 +49,16 @@ type Action = {
   label: string;
   icon: LucideIcon;
   onClick: () => void;
-  /** Hanya untuk satu foto. */
+  /** Only for a single photo. */
   only?: boolean;
-  /** Tidak berlaku untuk yang disembunyikan. */
+  /** Doesn't apply to hidden items. */
   hidden?: boolean;
   filled?: boolean;
 };
 
 /**
- * Aksi untuk foto yang dipilih, di header halaman. Abu-abu dan mati selama belum ada yang dipilih,
- * biru dan bisa ditekan setelah ada.
+ * Actions for the selected photos, in the page header. Gray and disabled while nothing is selected,
+ * blue and clickable once something is.
  */
 export function SelectionActions({ view, albumId, personId, ids, onClear, onRefresh, context, onContextDone, onSelectAll }: Props) {
   const t = useTranslations();
@@ -69,12 +69,12 @@ export function SelectionActions({ view, albumId, personId, ids, onClear, onRefr
   const [local, setMenu] = useState<Point | null>(null);
   const menu = context ?? local;
   const on = ids.length > 0;
-  // Status favorit dibaca dari data bulan yang sudah dimuat, dan diperbarui saat data itu berubah.
+  // The favorite status is read from the month data already loaded, and updated when that data changes.
   const [, refresh] = useReducer((n: number) => n + 1, 0);
   useEffect(
     () =>
       client.getQueryCache().subscribe((event) => {
-        // Hanya saat data bulan benar-benar berubah, dan di luar proses render komponen lain.
+        // Only when the month data really changes, and outside other components' render.
         if (event.type === "updated" && event.action.type === "success" && event.query.queryKey[1] === "month") queueMicrotask(refresh);
       }),
     [client],
@@ -121,7 +121,7 @@ export function SelectionActions({ view, albumId, personId, ids, onClear, onRefr
       onClick();
     },
   });
-  // Menu klik kanan memuat aksi utama di atas aksi lanjutan.
+  // The right-click menu puts the main actions above the advanced ones.
   const more: MenuItem[][] = [
     ...(context ? [main.filter((action) => !(action.only && !single) && !(action.hidden && anyHidden)).map((action) => entry(action.label, action.icon, action.onClick))] : []),
     [

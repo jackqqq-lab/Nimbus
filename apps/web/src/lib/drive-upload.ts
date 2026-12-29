@@ -8,8 +8,8 @@ export const rememberFolders = (file: File, path: string[]) => folders.set(file,
 const foldersOf = (file: File) => folders.get(file) ?? file.webkitRelativePath.split("/").slice(0, -1);
 
 /**
- * Mengirim file per potong. Kalau koneksi putus atau halaman ditutup, file yang sama
- * dilanjutkan dari posisi terakhir, bukan diulang dari awal.
+ * Sends a file in chunks. If the connection drops or the page is closed, the same file
+ * resumes from the last position instead of starting over.
  */
 export const sendToDrive =
   (parentId: string | null) =>
@@ -52,7 +52,7 @@ export const sendToDrive =
       } catch (error) {
         if (++failures > MAX_RETRIES) throw error;
         await new Promise((resolve) => setTimeout(resolve, 1000 * failures));
-        // Server mungkin sudah menerima sebagian potongan terakhir.
+        // The server may already have received part of the last chunk.
         offset = await api<{ offset: number }>(`/drive/uploads/${id}`).then(
           (state) => state.offset,
           (cause) => {

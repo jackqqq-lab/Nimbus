@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readPhotoDetails } from "./photo-details.js";
 
-test("CSV Apple dibaca, termasuk koma di dalam tanda kutip", () => {
+test("Apple's CSV is read, including commas inside quotes", () => {
   const details = new Map();
   readPhotoDetails(
     'imgName,fileChecksum,favorite,hidden,deleted,originalCreationDate,viewCount\r\n"IMG_1.HEIC",abc,yes,no,no,"Friday October 8,2021 4:58 PM GMT",3\r\nIMG_2.MOV,def,no,no,no,,0\r\n',

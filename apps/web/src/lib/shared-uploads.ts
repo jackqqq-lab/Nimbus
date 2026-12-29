@@ -3,6 +3,6 @@
 import { createContext, useContext } from "react";
 import type { Uploads } from "@/lib/uploads";
 
-/** Upload dipegang Shell supaya tetap berjalan saat pindah halaman. */
+/** Uploads are held by Shell so they keep running when navigating between pages. */
 export const UploadsContext = createContext<Uploads | null>(null);
 export const useSharedUploads = () => useContext(UploadsContext)!;

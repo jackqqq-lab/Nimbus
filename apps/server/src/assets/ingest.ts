@@ -17,7 +17,7 @@ import { kindFromName, safeFileName } from "./files.js";
 export type Incoming = {
   ownerId: string;
   name: string;
-  /** Dipakai kalau file tidak menyimpan waktu pengambilan. */
+  /** Used when the file doesn't store its capture time. */
   takenLocal: string;
   source: string;
   isFavorite?: boolean;
@@ -39,7 +39,7 @@ async function measure(body: Readable, target: Writable): Promise<{ checksum: st
     },
     target,
   );
-  if (size === 0) throw new BadRequestException("File kosong");
+  if (size === 0) throw new BadRequestException("Empty file");
   return { checksum: hash.digest("hex"), size };
 }
 
@@ -75,7 +75,7 @@ async function register(boss: PgBoss, incoming: Incoming, { path, checksum, size
       .select({ id: assets.id, path: assets.path, deletedAt: assets.deletedAt, liveVideoId: assets.liveVideoId })
       .from(assets)
       .where(and(eq(assets.ownerId, ownerId), eq(assets.checksum, checksum)));
-    // Barisnya ada tapi filenya sudah hilang dari disk (folder dihapus manual): pakai file yang baru masuk ini.
+    // The row exists but its file is gone from disk (folder deleted by hand): use the newly arrived file.
     const missing = await access(existing!.path).then(
       () => false,
       (error: NodeJS.ErrnoException) => error.code === "ENOENT",
@@ -85,7 +85,7 @@ async function register(boss: PgBoss, incoming: Incoming, { path, checksum, size
       await db.update(assets).set({ path, status: "processing" }).where(eq(assets.id, existing!.id));
       await enqueueAsset(boss, existing!.id);
     }
-    // Upload sendiri berarti fotonya diinginkan lagi. Impor otomatis tidak boleh mengosongkan Sampah.
+    // An upload itself means the photo is wanted again. An automatic import must not empty the Trash.
     if (existing!.deletedAt && source === "upload") {
       const ids = existing!.liveVideoId ? [existing!.id, existing!.liveVideoId] : [existing!.id];
       await db
@@ -101,12 +101,12 @@ async function register(boss: PgBoss, incoming: Incoming, { path, checksum, size
 }
 
 async function inboxPath(name: string): Promise<string> {
-  if (!kindFromName(safeFileName(name))) throw new BadRequestException("Jenis file ini belum didukung");
+  if (!kindFromName(safeFileName(name))) throw new BadRequestException("This file type isn't supported yet");
   await mkdir(config.inboxDir, { recursive: true });
   return join(config.inboxDir, randomUUID() + extname(name).toLowerCase());
 }
 
-/** Pintu masuk semua foto dan video, dari jalur mana pun. */
+/** The entry point for all photos and videos, whichever way they arrive. */
 export async function ingest(boss: PgBoss, incoming: Incoming, body: Readable): Promise<UploadResult> {
   const path = await inboxPath(incoming.name);
   let received: Received;
@@ -119,7 +119,7 @@ export async function ingest(boss: PgBoss, incoming: Incoming, body: Readable): 
   return register(boss, incoming, received);
 }
 
-/** Memakai hardlink: file sumber tetap di tempatnya tanpa memakan ruang dua kali. */
+/** Uses a hardlink: the source file stays where it is without taking up space twice. */
 export async function ingestLinked(boss: PgBoss, incoming: Incoming, source: string): Promise<UploadResult> {
   const path = await inboxPath(incoming.name);
   const ignore = new Writable({ write: (_chunk, _encoding, done) => done() });

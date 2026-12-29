@@ -13,7 +13,7 @@ async function readEntry(entry: FileSystemEntry): Promise<File[]> {
   }
   const reader = (entry as FileSystemDirectoryEntry).createReader();
   const files: File[] = [];
-  // Browser memberi isi folder sebagian demi sebagian sampai hasilnya kosong.
+  // The browser hands over a folder's contents piece by piece until the result is empty.
   for (;;) {
     const entries = await new Promise<FileSystemEntry[]>((resolve, reject) => reader.readEntries(resolve, reject));
     if (entries.length === 0) return files;
@@ -22,7 +22,7 @@ async function readEntry(entry: FileSystemEntry): Promise<File[]> {
 }
 
 async function readDrop(transfer: DataTransfer): Promise<File[]> {
-  // Entry harus diambil sebelum await pertama, karena setelah itu daftarnya dikosongkan browser.
+  // Entries must be taken before the first await, because the browser empties the list after that.
   const entries = [...transfer.items].map((item) => item.webkitGetAsEntry()).filter((entry) => entry !== null);
   return (await Promise.all(entries.map(readEntry))).flat();
 }

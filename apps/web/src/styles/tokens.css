@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* inline: kelas seperti bg-accent membaca --accent di tempat pemakaian, jadi bisa diganti per ruang lewat data-tone. */
+/* inline: classes like bg-accent read --accent where they are used, so it can be overridden per space through data-tone. */
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
@@ -150,14 +150,14 @@
 
 }
 
-/* Panel navigasi dan kontrol: permukaan solid dengan garis tepi, tanpa blur. */
+/* Navigation and control panels: a solid surface with a border, no blur. */
 @utility panel {
   background: var(--surface);
   border: 1px solid var(--border);
   box-shadow: var(--float);
 }
 
-/* Kontrol di atas foto (viewer, pratinjau). Selalu gelap, apa pun temanya. */
+/* Controls over a photo (viewer, preview). Always dark, whatever the theme. */
 @utility panel-dark {
   background: #18181a;
   border: 1px solid rgba(255, 255, 255, 0.14);
@@ -180,7 +180,7 @@
 }
 
 @layer base {
-  /* Gulir halaman tanpa bilah bawaan browser. Posisi ditunjukkan `DateScrubber`. */
+  /* Scroll the page without the browser's default bar. The position is shown by `DateScrubber`. */
   html {
     scrollbar-width: none;
   }
@@ -219,7 +219,7 @@
   }
 }
 
-/* Bilah proses yang belum diketahui sisanya. */
+/* A progress bar whose remainder is unknown. */
 @keyframes slide {
   from { transform: translateX(-100%); }
   to { transform: translateX(300%); }

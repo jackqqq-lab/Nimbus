@@ -9,7 +9,7 @@ const COOKIE_OPTIONS = { httpOnly: true, secure: true, sameSite: "lax", path: "/
 function parseCredentials(body: unknown): { email: string; password: string } {
   const { email, password } = (body ?? {}) as Record<string, unknown>;
   if (typeof email !== "string" || typeof password !== "string" || password.length > 1024) {
-    throw new BadRequestException("Email dan password wajib diisi");
+    throw new BadRequestException("Email and password are required");
   }
   return { email: email.trim().toLowerCase(), password };
 }
@@ -30,8 +30,8 @@ export class AuthController {
   @Post("setup")
   async setup(@Body() body: unknown, @Res({ passthrough: true }) response: Response): Promise<User> {
     const { email, password } = parseCredentials(body);
-    if (!/^\S+@\S+$/.test(email)) throw new BadRequestException("Email tidak valid");
-    if (password.length < 10) throw new BadRequestException("Password minimal 10 karakter");
+    if (!/^\S+@\S+$/.test(email)) throw new BadRequestException("Invalid email");
+    if (password.length < 10) throw new BadRequestException("Password must be at least 10 characters");
 
     const user = await this.auth.setup(email, password);
     await this.startSession(user, response);
@@ -51,7 +51,7 @@ export class AuthController {
   @HttpCode(204)
   @Post("verify")
   verify(@CurrentUser() user: User, @Body("password") password: unknown): Promise<void> {
-    if (typeof password !== "string" || password.length > 1024) throw new BadRequestException("Password wajib diisi");
+    if (typeof password !== "string" || password.length > 1024) throw new BadRequestException("Password is required");
     return this.auth.confirmPassword(user.id, password);
   }
 

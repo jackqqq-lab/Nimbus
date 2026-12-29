@@ -1,4 +1,4 @@
-// Bentuk data yang dipakai bersama oleh API dan web.
+// Data shapes shared by the API and the web app.
 
 export type AssetKind = "photo" | "video";
 export type AssetStatus = "processing" | "ready" | "failed";
@@ -7,17 +7,17 @@ export type User = { id: string; email: string };
 
 export type AuthState = { user: User | null; needsSetup: boolean };
 
-/** Satu hari di timeline. `day` berformat YYYY-MM-DD. */
-/** `ratios`: lebar dibagi tinggi tiap foto hari itu, dalam urutan yang sama dengan isi bulannya. */
+/** One day in the timeline. `day` is formatted YYYY-MM-DD. */
+/** `ratios`: the width divided by the height of each photo that day, in the same order as the month's contents. */
 export type TimelineDay = { day: string; count: number; ratios: number[] };
 
 export type TimelineAsset = {
   id: string;
   kind: AssetKind;
-  /** Waktu setempat saat foto diambil, tanpa zona waktu. */
+  /** Local time when the photo was taken, without a time zone. */
   takenLocal: string;
   duration: number | null;
-  /** Terisi kalau foto ini Live Photo. */
+  /** Set if this photo is a Live Photo. */
   liveVideoId: string | null;
   isFavorite: boolean;
   isArchived: boolean;
@@ -38,7 +38,7 @@ export type AssetDetail = TimelineAsset & {
   focalLength: number | null;
   latitude: number | null;
   longitude: number | null;
-  /** Nama tempat dari koordinat, misalnya "Bandung, Jawa Barat". */
+  /** The place name from the coordinates, for example "Bandung, Jawa Barat". */
   place: string | null;
 };
 
@@ -50,7 +50,7 @@ export type LibraryAction = "favorite" | "unfavorite" | "archive" | "unarchive" 
 
 export type Album = { id: string; name: string; count: number; coverId: string | null };
 
-/** `faceId` adalah wajah yang dipakai sebagai gambarnya. */
+/** `faceId` is the face used as its picture. */
 export type Person = { id: string; name: string | null; count: number; faceId: string };
 
 export type AnalysisStatus = { installed: boolean; total: number; done: number };
@@ -66,7 +66,7 @@ export type Storage = {
   trash: number;
   diskFree: number;
   diskTotal: number;
-  /** Drive tempat data disimpan, mis. "E:\\". */
+  /** The drive where the data is stored, e.g. "E:\\". */
   diskName: string;
 };
 
@@ -78,9 +78,9 @@ export type StorageJob = {
   error: string | null;
 };
 export type StorageLocation = {
-  /** DATA_DIR dari .env, tempat folder impor, model AI, dan data akun. Tidak ikut dipindah. */
+  /** DATA_DIR from .env, where the import folders, AI models, and account data live. It isn't moved. */
   base: string;
-  /** Folder induk foto asli, thumbnail, Drive, dan cadangan. */
+  /** The parent folder of the original photos, thumbnails, Drive, and backups. */
   path: string;
   used: number;
   free: number;

@@ -7,7 +7,7 @@ import { test } from "node:test";
 process.env.DATA_DIR ??= tmpdir();
 const { copyTree, listFiles } = await import("./storage.js");
 
-test("copyTree menyalin semua file bertingkat dan aman diulang", async () => {
+test("copyTree copies all nested files and is safe to repeat", async () => {
   const base = await mkdtemp(join(tmpdir(), "nimbus-"));
   const from = join(base, "a");
   await mkdir(join(from, "2024", "05"), { recursive: true });
@@ -19,11 +19,11 @@ test("copyTree menyalin semua file bertingkat dan aman diulang", async () => {
   assert.equal(bytes, 11);
   assert.equal(await readFile(join(base, "b", "2024", "05", "x.jpg"), "utf8"), "satu");
 
-  await writeFile(join(from, "z.png"), "baru");
+  await writeFile(join(from, "z.png"), "new");
   await copyTree(from, join(base, "b"));
   assert.equal((await listFiles(join(base, "b"))).length, 3);
 });
 
-test("folder yang belum ada dianggap kosong", async () => {
-  assert.deepEqual(await listFiles(join(tmpdir(), "tidak-ada-nimbus")), []);
+test("a folder that doesn't exist counts as empty", async () => {
+  assert.deepEqual(await listFiles(join(tmpdir(), "no-such-nimbus")), []);
 });

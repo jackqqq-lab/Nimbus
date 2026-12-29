@@ -1,4 +1,4 @@
 import { getRequestConfig } from "next-intl/server";
-import messages from "../messages/id.json";
+import messages from "../messages/en.json";
 
-export default getRequestConfig(async () => ({ locale: "id", timeZone: "Asia/Jakarta", messages }));
+export default getRequestConfig(async () => ({ locale: "en", timeZone: "Asia/Jakarta", messages }));

@@ -3,7 +3,7 @@ import { LiveIcon } from "./live-icon";
 
 type Props = ComponentProps<"button"> & { off?: boolean };
 
-/** Area sentuhnya 44 px, lebih besar dari pil yang terlihat. */
+/** Its touch area is 44 px, larger than the visible pill. */
 export function LiveBadge({ off = false, className = "", ...props }: Props) {
   return (
     <button type="button" className={`flex min-h-11 min-w-11 items-start ${className}`} {...props}>

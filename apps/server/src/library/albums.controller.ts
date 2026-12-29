@@ -56,7 +56,7 @@ export class AlbumsController {
   async create(@CurrentUser() user: User, @Body("name") name: unknown) {
     const [album] = await db
       .insert(albums)
-      .values({ ownerId: user.id, name: readText(name, "Nama album") })
+      .values({ ownerId: user.id, name: readText(name, "Album name") })
       .returning({ id: albums.id });
     return album;
   }
@@ -67,11 +67,11 @@ export class AlbumsController {
     await findAlbum(user.id, id);
     await db
       .update(albums)
-      .set({ name: readText(name, "Nama album") })
+      .set({ name: readText(name, "Album name") })
       .where(eq(albums.id, id));
   }
 
-  /** Hanya albumnya. Fotonya tetap ada di library. */
+  /** Only the album. The photos stay in the library. */
   @HttpCode(204)
   @Delete(":id")
   async remove(@CurrentUser() user: User, @Param("id", ParseUUIDPipe) id: string) {

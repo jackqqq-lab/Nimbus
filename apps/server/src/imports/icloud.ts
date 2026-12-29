@@ -37,7 +37,7 @@ export async function icloudState(): Promise<IcloudState> {
     () => false,
   );
   const quote = (argument: string) => (/^[\w@.+-]+$/.test(argument) ? argument : `'${argument.replaceAll("'", "''")}'`);
-  // Password diketik sendiri di terminal, lalu disimpan Windows Credential Manager, bukan Nimbus.
+  // The password is typed in the terminal and stored by Windows Credential Manager, not Nimbus.
   const login = [...account(saved.username), "--password-provider", "console", "--auth-only"];
   return {
     ...saved,
@@ -47,7 +47,7 @@ export async function icloudState(): Promise<IcloudState> {
   };
 }
 
-/** Hanya menyalin dari iCloud. Opsi yang menghapus isi iCloud sengaja tidak pernah dipakai. */
+/** Only copies from iCloud. The option that deletes from iCloud is deliberately never used. */
 export async function downloadFromIcloud(username: string, signal: AbortSignal): Promise<void> {
   await mkdir(config.icloudDir, { recursive: true });
   await mkdir(config.icloudSecretsDir, { recursive: true });
@@ -59,8 +59,6 @@ export async function downloadFromIcloud(username: string, signal: AbortSignal):
       config.icloudDir,
       "--size",
       "original",
-      "--size",
-      "adjusted",
       "--no-progress-bar",
       "--log-level",
       "info",
@@ -68,7 +66,7 @@ export async function downloadFromIcloud(username: string, signal: AbortSignal):
     { stdio: ["ignore", "pipe", "pipe"], windowsHide: true },
   );
 
-  // icloudpd.exe menjalankan proses kedua di dalamnya, jadi keduanya harus dihentikan.
+  // icloudpd.exe starts a second process inside it, so both must be stopped.
   const stop = () => {
     if (child.pid) execFile("taskkill", ["/pid", String(child.pid), "/t", "/f"], { windowsHide: true }, () => {});
   };
@@ -84,19 +82,19 @@ export async function downloadFromIcloud(username: string, signal: AbortSignal):
 
   const code = await new Promise<number | null>((resolve, reject) => {
     child.on("error", (error: NodeJS.ErrnoException) =>
-      reject(error.code === "ENOENT" ? new ImportError("icloudpd belum terpasang di laptop ini.") : error),
+      reject(error.code === "ENOENT" ? new ImportError("icloudpd isn't installed on this laptop.") : error),
     );
     child.on("close", resolve);
   }).finally(() => signal.removeEventListener("abort", stop));
   signal.throwIfAborted();
   if (code === 0) return;
-  console.error("icloudpd berhenti:", tail);
+  console.error("icloudpd stopped:", tail);
   throw new ImportError(
     /two-?(factor|step)|authenticat|password|2fa|EOF/i.test(tail)
-      ? "Perlu login ulang ke iCloud. Jalankan perintah login di halaman Impor."
-      : "icloudpd berhenti sebelum selesai. Rinciannya ada di terminal Nimbus.",
+      ? "You need to sign in to iCloud again. Run the sign-in command on the Import page."
+      : "icloudpd stopped before it finished. The details are in the Nimbus terminal.",
   );
 }
 
-/** Pesannya aman ditampilkan ke pengguna. */
+/** The message is safe to show to the user. */
 export class ImportError extends Error {}

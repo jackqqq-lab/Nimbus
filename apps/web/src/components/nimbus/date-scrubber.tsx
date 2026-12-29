@@ -4,37 +4,37 @@ import { useLocale, useTranslations } from "next-intl";
 import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
 import type { MonthInfo } from "@/lib/timeline-layout";
 
-/** Bulan yang punya foto, bulan yang sedang dilihat, dan cara menggulir ke satu bulan. Dikirim `Timeline` ke header. */
+/** The months that have photos, the month being viewed, and how to scroll to a month. Passed from `Timeline` to the header. */
 export type DatesNav = { months: MonthInfo[]; active: string | undefined; jump: (row: number) => void };
 
-/** Letak awal satu bulan di jalur, 0 (paling atas) sampai 1 (paling bawah), diukur dalam jarak gulir. */
+/** Where a month starts on the track, from 0 (top) to 1 (bottom), measured in scroll distance. */
 export type Mark = { month: string; at: number };
 
 type Props = {
   marks: Mark[];
-  /** Bulan di bagian atas layar. */
+  /** The month at the top of the screen. */
   active: string | undefined;
-  /** Posisi gulir, 0 sampai 1. */
+  /** The scroll position, 0 to 1. */
   progress: number;
-  /** Menggulir halaman ke pecahan 0 sampai 1 dari seluruh panjangnya. */
+  /** Scrolls the page to a fraction from 0 to 1 of its full length. */
   onSeek: (fraction: number) => void;
 };
 
-/** Tahun yang terlalu dekat dengan label sebelumnya tidak diberi tulisan, supaya tidak bertumpuk. */
+/** Years that are too close to the previous label get no text, so labels don't overlap. */
 const MIN_LABEL_GAP = 0.045;
-/** Jarak minimal antar garis bulan, sekitar 4 px di layar biasa. */
+/** Minimum spacing between month ticks, about 4 px on a regular screen. */
 const MIN_TICK_GAP = 0.006;
 
 /**
- * Penggaris gulir di tepi kanan, mengikuti Google Foto: garis pendek untuk tiap bulan, garis panjang dan angka
- * untuk tiap tahun, dan jarum di posisi sekarang. Diseret seperti bilah gulir biasa, tanpa berhenti di tiap bulan.
- * Daerah sentuhnya lebar, jadi kursor tidak perlu menempel. Hanya untuk layar ≥ 768 px.
+ * The scroll ruler on the right edge, like Google Photos: a short tick for each month, a long tick and a number
+ * for each year, and a needle at the current position. Dragged like a normal scrollbar, without stopping at each month.
+ * Its touch area is wide, so the pointer doesn't have to touch it exactly. Only for screens ≥ 768 px.
  */
 export function DateScrubber({ marks, active, progress, onSeek }: Props) {
   const t = useTranslations("photos");
   const locale = useLocale();
   const track = useRef<HTMLDivElement>(null);
-  /** Pecahan di bawah kursor selama disorot atau diseret. */
+  /** The fraction under the pointer while hovered or dragged. */
   const [pointer, setPointer] = useState<number | null>(null);
   const [awake, setAwake] = useState(false);
 
@@ -100,11 +100,11 @@ export function DateScrubber({ marks, active, progress, onSeek }: Props) {
       className="group fixed top-24 right-1 bottom-28 z-10 hidden w-14 cursor-pointer touch-none outline-none select-none md:block"
     >
       <div className="absolute inset-0 group-focus-visible:outline-2 group-focus-visible:outline-accent">
-        {/* Garis tipis tiap bulan dan garis panjang tiap tahun. Angka tahun ada di kolom sendiri di kiri garis, jadi tidak tertutup jarum. */}
+        {/* A thin tick for each month and a long tick for each year. Year numbers sit in their own column left of the ticks, so the needle doesn't cover them. */}
         <div className="pointer-events-none absolute inset-y-0 right-1 w-4 opacity-70 transition-opacity duration-300 group-data-[hover]:opacity-100 group-data-[on]:opacity-100">
           {marks.map(({ month, at }, index) => {
             const year = yearStarts.has(month);
-            // Bulan yang terlalu rapat dengan garis sebelumnya dilewati supaya tidak menjadi blok.
+            // Months that are too close to the previous tick are skipped so they don't turn into a block.
             if (!year && at - (marks[index - 1]?.at ?? -1) < MIN_TICK_GAP) return null;
             return (
               <span
@@ -126,7 +126,7 @@ export function DateScrubber({ marks, active, progress, onSeek }: Props) {
             </span>
           ))}
         </div>
-        {/* Garis aktif: posisi gulir sekarang. Selalu terlihat, hanya di kolom garis. */}
+        {/* Active tick: the current scroll position. Always visible, only in the tick column. */}
         <div
           className="pointer-events-none absolute right-1 h-[3px] w-4 -translate-y-1/2 rounded-pill bg-accent"
           style={{ top: `${progress * 100}%` }}
@@ -137,7 +137,7 @@ export function DateScrubber({ marks, active, progress, onSeek }: Props) {
             </span>
           )}
         </div>
-        {/* Garis hover: tempat kursor berada, dengan kapsul bulan di sampingnya. */}
+        {/* Hover tick: where the pointer is, with a month capsule beside it. */}
         {pointer !== null && (
           <div className="pointer-events-none absolute right-1 h-[2px] w-4 -translate-y-1/2 rounded-pill bg-text" style={{ top: `${pointer * 100}%` }}>
             <span className="panel absolute right-[calc(100%+40px)] flex min-h-9 -translate-y-[calc(50%-1px)] items-center rounded-pill px-3 text-small font-semibold whitespace-nowrap tabular-nums" style={{ top: "50%" }}>

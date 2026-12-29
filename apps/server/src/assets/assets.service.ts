@@ -30,7 +30,7 @@ export class AssetsService {
       .select({
         day,
         count: count(),
-        // Dasar tata letak grid: setiap foto selebar rasio aslinya.
+        // The basis of the grid layout: each photo is as wide as its original ratio.
         ratios: sql<number[]>`array_agg(round(coalesce(${assets.width}::numeric / nullif(${assets.height}, 0), 1), 3)::float8 order by ${assets.takenLocal} desc, ${assets.id} desc)`,
       })
       .from(assets)
@@ -40,7 +40,7 @@ export class AssetsService {
   }
 
   async month(ownerId: string, month: string, filter: Filter): Promise<TimelineAsset[]> {
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new BadRequestException("Bulan tidak valid");
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new BadRequestException("Invalid month");
     const start = `${month}-01`;
     return db
       .select(timelineColumns)
@@ -66,9 +66,9 @@ export class AssetsService {
   }
 
   /**
-   * Menghentikan paksa pemrosesan: antrian dikosongkan dan file yang belum selesai ditandai gagal,
-   * supaya bisa dicoba ulang atau dihapus. Proses yang sedang berjalan di worker selesai sendiri,
-   * dan hasilnya tetap dipakai kalau berhasil.
+   * Forcibly stops processing: the queue is emptied and unfinished files are marked failed,
+   * so they can be retried or deleted. A process already running in the worker finishes by itself,
+   * and its result is kept if it succeeds.
    */
   async stopProcessing(ownerId: string): Promise<void> {
     await clearAssetQueue(this.boss);
@@ -111,7 +111,7 @@ export class AssetsService {
     return row;
   }
 
-  /** Foto atau video yang paling dekat waktunya dan masih bisa dijadikan pasangan. */
+  /** The photo or video closest in time that can still be made a pair. */
   async liveCandidates(ownerId: string, id: string): Promise<TimelineAsset[]> {
     const { kind, takenLocal: taken } = await this.findFile(ownerId, id);
     return db
@@ -124,7 +124,7 @@ export class AssetsService {
 
   async linkLive(ownerId: string, id: string, otherId: string): Promise<void> {
     if (!(await linkManually(ownerId, id, otherId))) {
-      throw new BadRequestException("Pilih satu foto dan satu video yang belum punya pasangan");
+      throw new BadRequestException("Choose one photo and one video that don't have a pair yet");
     }
   }
 
@@ -132,7 +132,7 @@ export class AssetsService {
     if (!(await unlink(ownerId, photoId))) throw new NotFoundException();
   }
 
-  /** Foto dan video asli, supaya bisa diimpor balik ke iPhone sebagai Live Photo. */
+  /** The original photo and video, so they can be imported back to an iPhone as a Live Photo. */
   async livePair(ownerId: string, photoId: string): Promise<{ name: string; files: ZipFile[] }> {
     const photo = await this.findFile(ownerId, photoId);
     if (!photo.liveVideoId) throw new NotFoundException();

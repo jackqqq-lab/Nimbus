@@ -1,4 +1,4 @@
-/** "2025:09:27 16:37:37+07:00" menjadi "2025-09-27 16:37:37", atau null kalau tidak sah. */
+/** "2025:09:27 16:37:37+07:00" becomes "2025-09-27 16:37:37", or null if invalid. */
 export function parseExifLocalTime(value: unknown): string | null {
   const match = String(value ?? "").match(/^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/);
   if (!match) return null;
@@ -10,7 +10,7 @@ export function parseExifLocalTime(value: unknown): string | null {
   return iso.replace("T", " ");
 }
 
-/** Waktu setempat laptop ini, dipakai kalau file tidak menyimpan tanggal. */
+/** This laptop's local time, used when the file doesn't store a date. */
 export function toLocalTime(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return (

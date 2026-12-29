@@ -13,7 +13,7 @@ function subscribe(onChange: () => void): () => void {
   };
 }
 
-/** Pilihan pengguna yang disimpan di browser ini. Nilai pertama dipakai kalau belum pernah dipilih. */
+/** The user's choices, stored in this browser. The first value is used when nothing has been chosen yet. */
 function preference<T extends string>(name: string, values: readonly [T, ...T[]]) {
   const key = `nimbus:${name}`;
   const read = () => values.find((value) => value === localStorage.getItem(key)) ?? values[0];
@@ -26,10 +26,10 @@ function preference<T extends string>(name: string, values: readonly [T, ...T[]]
   };
 }
 
-/** Apakah Live Photo diputar saat kursor diarahkan ke foto. */
+/** Whether a Live Photo plays when the pointer is over the photo. */
 export const liveAutoplay = preference("live-autoplay", ["on", "off"]);
 
-/** Jenis isi Library: semua, foto biasa, Live Photo, atau video. Nilainya sama dengan parameter `kind` di API. */
+/** The kind of Library content: all, regular photos, Live Photos, or videos. The value matches the `kind` parameter in the API. */
 export const KINDS = ["all", "photo", "live", "video"] as const;
 export type Kind = (typeof KINDS)[number];
 export const kindFilter = preference("kind", KINDS);
@@ -38,6 +38,6 @@ export const ZOOMS = ["day", "month", "year", "all"] as const;
 export type Zoom = (typeof ZOOMS)[number];
 export const timelineZoom = preference("zoom", ZOOMS);
 
-/** Ukuran thumbnail di Library, 1 terkecil sampai 5 terbesar. */
+/** The thumbnail size in the Library, 1 smallest to 5 largest. */
 export const GRID_SIZES = ["3", "1", "2", "4", "5"] as const;
 export const gridSize = preference("grid-size", GRID_SIZES);

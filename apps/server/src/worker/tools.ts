@@ -33,9 +33,9 @@ export async function readMetadata(path: string) {
 
   const mime = String(tags.MIMEType ?? "");
   const kind: AssetKind | null = mime.startsWith("image/") ? "photo" : mime.startsWith("video/") ? "video" : null;
-  if (!kind) throw new Error(`Bukan foto atau video: ${mime}`);
+  if (!kind) throw new Error(`Not a photo or video: ${mime}`);
 
-  // Video iPhone menyimpan waktu setempat di CreationDate.
+  // iPhone video stores local time in CreationDate.
   const dates =
     kind === "video"
       ? [tags.CreationDate, tags.DateTimeOriginal, tags.CreateDate]
@@ -85,18 +85,23 @@ async function ffmpeg(args: string[]): Promise<void> {
 const fit = (size: number) =>
   `scale=w='min(${size},iw)':h='min(${size},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2`;
 
-/** Video HDR iPhone diubah ke SDR supaya warnanya tidak pucat di browser. */
+/** iPhone HDR video is converted to SDR so its colors aren't washed out in the browser. */
 function toneMap(info: Probe): string {
   const transfer = info.streams?.find((stream) => stream.codec_type === "video")?.color_transfer;
-  if (transfer !== "arib-std-b67" && transfer !== "smpte2084") return "";
-  return "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable,zscale=t=bt709:m=bt709:r=tv,format=yuv420p,";
+  const tail = "zscale=t=bt709:m=bt709:r=tv,format=yuv420p,";
+  // HLG (iPhone video). With npl=100 and hable all highlights clip to white, so lamps and screens turn bluish white.
+  // npl=300 with a mobius knee keeps HLG reference white (signal 0.75) and flattens the highlights above it.
+  if (transfer === "arib-std-b67")
+    return `zscale=t=linear:npl=300,format=gbrpf32le,zscale=p=bt709,tonemap=mobius:param=0.3:desat=0,${tail}`;
+  if (transfer === "smpte2084") return `zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable,${tail}`;
+  return "";
 }
 
-// Foto iPhone memakai warna Display P3. WebP di sini tanpa profil warna, jadi dianggap sRGB.
+// iPhone photos use the Display P3 color space. The WebP here has no color profile, so it is treated as sRGB.
 const P3_TO_SRGB =
   "format=gbrp,zscale=min=gbr:pin=smpte432:tin=iec61966-2-1:m=gbr:p=bt709:t=iec61966-2-1,";
 
-/** Membuat thumbnail kecil untuk grid dan preview besar untuk viewer. */
+/** Makes a small thumbnail for the grid and a large preview for the viewer. */
 export async function makeImages(
   input: string,
   { kind, displayP3 }: { kind: AssetKind; displayP3: boolean },
@@ -106,7 +111,7 @@ export async function makeImages(
   await mkdir(dirname(thumbnail), { recursive: true });
   const info = await probe(input);
 
-  // HEIC iPhone tersusun dari banyak petak. [0:g:0] mengambil gambar utuhnya.
+  // An iPhone HEIC is made of many tiles. [0:g:0] takes the whole image.
   const source = kind === "photo" && info.stream_groups?.length ? "[0:g:0]" : "[0:v:0]";
   const filter =
     `${source}${toneMap(info)}${displayP3 ? P3_TO_SRGB : ""}split[a][b];` +
@@ -125,7 +130,7 @@ export async function makeImages(
   return { width: result?.width ?? 0, height: result?.height ?? 0 };
 }
 
-/** JPEG paling kompatibel dengan ukuran asli, dari format apa pun (HEIC, PNG, WebP, ...). */
+/** The most compatible JPEG at the original size, from any format (HEIC, PNG, WebP, ...). */
 export async function makeJpeg(input: string, displayP3: boolean, output: string): Promise<void> {
   const info = await probe(input);
   const source = info.stream_groups?.length ? "[0:g:0]" : "[0:v:0]";
@@ -133,7 +138,7 @@ export async function makeJpeg(input: string, displayP3: boolean, output: string
   await ffmpeg(["-i", input, "-filter_complex", filter, "-map", "[out]", "-frames:v", "1", "-q:v", "2", output]);
 }
 
-/** True kalau file video ini sudah MP4 berisi H.264, jadi tidak perlu dikonversi. */
+/** True if this video file is already MP4 with H.264, so it needs no conversion. */
 export async function isH264Mp4(path: string): Promise<boolean> {
   if (!/\.(mp4|m4v)$/i.test(path)) return false;
   const codec = (await probe(path)).streams?.find((stream) => stream.codec_type === "video")?.codec_name;
@@ -142,20 +147,20 @@ export async function isH264Mp4(path: string): Promise<boolean> {
 
 const RAW = { ...OPTIONS, encoding: "buffer" as const };
 
-/** Membaca gambar sebagai piksel RGB, untuk dianalisis. */
+/** Reads an image as RGB pixels, for analysis. */
 export async function readPixels(path: string, filter = "null") {
   const { stdout } = await run(
     "ffmpeg",
     ["-v", "error", "-nostdin", "-i", path, "-vf", filter, "-frames:v", "1", "-pix_fmt", "rgb24", "-f", "image2pipe", "-c:v", "ppm", "-"],
     RAW,
   );
-  // Kepala PPM: "P6\nlebar tinggi\n255\n", lalu pikselnya.
+  // The PPM header: "P6\nwidth height\n255\n", then the pixels.
   const header = /^P6\s+(\d+)\s+(\d+)\s+255\s/.exec(stdout.toString("latin1", 0, 64));
-  if (!header) throw new Error("Gambar tidak bisa dibaca");
+  if (!header) throw new Error("The image can't be read");
   return { width: Number(header[1]), height: Number(header[2]), data: stdout.subarray(header[0].length) };
 }
 
-/** Potongan persegi di sekitar wajah, sedikit lebih lebar dari wajahnya. */
+/** A square crop around the face, a bit wider than the face. */
 export async function cropFace(path: string, box: { x: number; y: number; width: number; height: number }) {
   const side = `min(min(iw,ih),1.6*max(${box.width}*iw,${box.height}*ih))`;
   const from = (center: number, size: "iw" | "ih") => `max(0,min(${size}-out_w,${center}*${size}-out_w/2))`;

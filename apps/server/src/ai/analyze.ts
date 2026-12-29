@@ -7,7 +7,7 @@ import { DETECTION_SIZE, type Face, findFaces } from "./faces.js";
 import { type Model, modelsInstalled, openModel } from "./models.js";
 import { pack, similarity, unpack } from "./vector.js";
 
-/** Batas kemiripan dua wajah untuk dianggap orang yang sama. */
+/** The similarity limit for two faces to count as the same person. */
 const SAME_PERSON = 0.5;
 
 const isPending = and(
@@ -19,7 +19,7 @@ const isPending = and(
 
 type KnownFace = { id: string; embedding: Float32Array };
 
-/** Menganalisis semua foto yang belum dianalisis, dari yang terbaru. Modelnya dilepas lagi setelah selesai. */
+/** Analyzes every photo that hasn't been analyzed, newest first. The model is released again when done. */
 export async function analyzePending(): Promise<void> {
   if (!modelsInstalled()) return;
   const next = () =>
@@ -60,8 +60,8 @@ export async function analyzePending(): Promise<void> {
               )
             : [];
       } catch (error) {
-        // Tetap ditandai selesai, supaya satu gambar rusak tidak menghentikan yang lain.
-        console.error(`Analisis ${id} gagal:`, error);
+        // Still marked done, so one broken image doesn't stop the others.
+        console.error(`Analysis of ${id} failed:`, error);
       }
       if (!known.has(ownerId)) known.set(ownerId, await loadFaces(ownerId));
       await save(id, ownerId, result, known.get(ownerId)!);
@@ -92,11 +92,11 @@ async function save(
       .set({ analyzedAt: new Date() })
       .where(eq(assets.id, assetId))
       .returning({ id: assets.id });
-    // Fotonya bisa saja baru dihapus permanen.
+    // The photo may have just been permanently deleted.
     if (!result || updated.length === 0) return [];
     const inserted: KnownFace[] = [];
     for (const { embedding, ...box } of result) {
-      // Pemilik wajah dibaca dari database, karena bisa baru digabung atau dipisahkan di halaman Orang.
+      // The face's owner is read from the database, because it may have just been merged or split on the People page.
       const match = closest(known, embedding);
       const [owner] = match
         ? await tx.select({ personId: faces.personId }).from(faces).where(eq(faces.id, match.id))

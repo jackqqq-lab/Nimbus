@@ -13,7 +13,7 @@ export function kindFromName(name: string): AssetKind | null {
   return null;
 }
 
-/** Membuang path dan karakter yang tidak boleh ada di nama file Windows. */
+/** Strips the path and the characters that aren't allowed in Windows file names. */
 export function safeFileName(name: string): string {
   const base = (name.split(/[\\/]/).at(-1) ?? "")
     .replace(/[<>:"|?*\u0000-\u001f]/g, "_")
@@ -24,7 +24,7 @@ export function safeFileName(name: string): string {
   return `${reserved ? "_" : ""}${stem}${extension}`;
 }
 
-/** `rename` yang juga jalan antar drive, karena library dan Drive bisa ada di drive lain dari folder impor. */
+/** A `rename` that also works across drives, because the library and Drive can be on a different drive from the import folder. */
 export async function moveFile(source: string, target: string): Promise<void> {
   try {
     await rename(source, target);
@@ -35,7 +35,7 @@ export async function moveFile(source: string, target: string): Promise<void> {
   }
 }
 
-/** Memindahkan file ke folder tujuan tanpa pernah menimpa file lain. */
+/** Moves a file into the destination folder without ever overwriting another file. */
 export async function moveWithoutOverwrite(source: string, folder: string, name: string): Promise<string> {
   await mkdir(folder, { recursive: true });
   const extension = extname(name);
@@ -44,7 +44,7 @@ export async function moveWithoutOverwrite(source: string, folder: string, name:
   for (let n = 0; ; n++) {
     const target = join(folder, n === 0 ? name : `${stem} (${n})${extension}`);
     try {
-      // "wx" gagal kalau nama sudah dipakai, jadi nama ini pasti milik kita.
+      // "wx" fails if the name is already used, so this name is surely ours.
       await (await open(target, "wx")).close();
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "EEXIST") continue;

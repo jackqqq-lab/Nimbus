@@ -9,7 +9,7 @@ import { meQuery } from "@/lib/queries";
 function createQueryClient(): QueryClient {
   const client: QueryClient = new QueryClient({
     queryCache: new QueryCache({
-      // Sesi habis: cek ulang status login, lalu halaman akan pindah ke /login.
+      // Session expired: re-check the login status, then the page redirects to /login.
       onError: (error) => {
         if (error instanceof ApiError && error.status === 401) client.invalidateQueries({ queryKey: meQuery.queryKey });
       },

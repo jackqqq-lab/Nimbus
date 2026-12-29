@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// CLI Nimbus: jalankan, hentikan, dan pasang jalan otomatis di Windows. Tanpa dependensi.
+// Nimbus CLI: start, stop, and install autostart on Windows. No dependencies.
 import { execFileSync, execSync, spawn } from "node:child_process";
 import { closeSync, createReadStream, existsSync, mkdirSync, openSync, readFileSync, rmSync, statSync, watchFile, writeFileSync } from "node:fs";
 import net from "node:net";
@@ -18,9 +18,9 @@ const paint = (code) => (text) => (process.stdout.isTTY ? `\x1b[${code}m${text}\
 const green = paint(32), red = paint(31), yellow = paint(33), dim = paint(2), bold = paint(1), cyan = paint(36);
 const out = (...lines) => console.log(...lines);
 const strip = (text) => text.replace(/\x1b\[[0-9;]*m/g, "");
-const banner = () => out(`\n  ${cyan("●")} ${bold("nimbus")}  ${dim("perpustakaan foto pribadi")}\n`);
+const banner = () => out(`\n  ${cyan("●")} ${bold("nimbus")}  ${dim("personal photo library")}\n`);
 
-/** Kotak berjudul. Lebarnya mengikuti baris terpanjang. */
+/** A titled box. Its width follows the longest row. */
 function box(title, rows) {
   const width = Math.max(strip(title).length + 2, ...rows.map((row) => strip(row).length));
   out(`  ${dim("╭─")} ${bold(title)} ${dim("─".repeat(width - strip(title).length - 1) + "╮")}`);
@@ -28,7 +28,7 @@ function box(title, rows) {
   out(`  ${dim("╰" + "─".repeat(width + 2) + "╯")}`);
 }
 
-/** Spinner satu baris selama `task` berjalan. Di luar terminal hanya menjalankan task. */
+/** A one-line spinner while `task` runs. Outside a terminal it just runs the task. */
 async function spin(label, task) {
   if (!process.stdout.isTTY) return task();
   const frames = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
@@ -42,7 +42,7 @@ async function spin(label, task) {
   }
 }
 
-/** Baca .env sederhana: KEY=VALUE, boleh bertanda kutip. Variabel lingkungan yang sudah ada menang. */
+/** A simple .env reader: KEY=VALUE, quotes allowed. Existing environment variables win. */
 function loadEnv() {
   const env = {};
   const file = join(ROOT, ".env");
@@ -109,22 +109,22 @@ async function start({ quiet = false } = {}) {
   const wait = (label, check, seconds) => (quiet ? waitFor(check, seconds) : spin(label, () => waitFor(check, seconds)));
   const pids = readPids();
   const running = SERVICES.filter((service) => pids[service.name] && alive(pids[service.name]));
-  if (running.length === SERVICES.length) return say(green("Nimbus sudah berjalan."), dim(url));
-  if (!existsSync(join(ROOT, ".env"))) return fail("File .env belum ada. Salin .env.example menjadi .env, isi password PostgreSQL, lalu jalankan: nimbus setup");
-  if (!built()) return fail("Nimbus belum dibangun. Jalankan: nimbus setup");
+  if (running.length === SERVICES.length) return say(green("Nimbus is already running."), dim(url));
+  if (!existsSync(join(ROOT, ".env"))) return fail("The .env file is missing. Copy .env.example to .env, fill in the PostgreSQL password, then run: nimbus setup");
+  if (!built()) return fail("Nimbus hasn't been built yet. Run: nimbus setup");
 
   const host = env.PGHOST || "127.0.0.1";
   const pgPort = Number(env.PGPORT) || 5432;
   if (!(await portOpen(host, pgPort))) {
-    if (!(await wait(`Menunggu PostgreSQL di ${host}:${pgPort}`, () => portOpen(host, pgPort), 90))) return fail(`PostgreSQL tidak menjawab di ${host}:${pgPort}. Nyalakan servicenya dulu.`);
+    if (!(await wait(`Waiting for PostgreSQL at ${host}:${pgPort}`, () => portOpen(host, pgPort), 90))) return fail(`PostgreSQL isn't answering at ${host}:${pgPort}. Start its service first.`);
   }
 
   mkdirSync(LOGS, { recursive: true });
   for (const service of SERVICES) {
     if (pids[service.name] && alive(pids[service.name])) continue;
-    if (service.port && (await portOpen("127.0.0.1", service.port))) return fail(`Port ${service.port} (${service.name}) sudah dipakai program lain. Hentikan dulu, atau ubah di .env.`);
+    if (service.port && (await portOpen("127.0.0.1", service.port))) return fail(`Port ${service.port} (${service.name}) is already used by another program. Stop it first, or change it in .env.`);
     const logFile = join(LOGS, `${service.name}.log`);
-    // Log tidak dibiarkan tumbuh tanpa batas.
+    // Logs aren't allowed to grow without limit.
     if (existsSync(logFile) && statSync(logFile).size > 5_000_000) rmSync(logFile);
     const fd = openSync(logFile, "a");
     const child = spawn(process.execPath, service.args(), { cwd: service.cwd, env, detached: true, windowsHide: true, stdio: ["ignore", fd, fd] });
@@ -136,8 +136,8 @@ async function start({ quiet = false } = {}) {
   mkdirSync(STATE, { recursive: true });
   writeFileSync(PIDS, JSON.stringify(pids));
 
-  if (await wait("Menunggu API siap", () => portOpen("127.0.0.1", PORTS.api), 40)) say(`${green("✓")} Nimbus siap: ${cyan(url)}`);
-  else fail("API belum menjawab setelah 40 detik. Lihat: nimbus logs api");
+  if (await wait("Waiting for the API to be ready", () => portOpen("127.0.0.1", PORTS.api), 40)) say(`${green("✓")} Nimbus ready: ${cyan(url)}`);
+  else fail("The API hasn't answered after 40 seconds. See: nimbus logs api");
 }
 
 function killTree(pid) {
@@ -150,7 +150,7 @@ function killTree(pid) {
 function stop({ quiet = false } = {}) {
   const pids = readPids();
   let stopped = 0;
-  // Hanya proses yang dijalankan CLI ini yang dihentikan.
+  // Only processes started by this CLI are stopped.
   for (const service of [...SERVICES].reverse()) {
     const pid = pids[service.name];
     if (pid && alive(pid)) {
@@ -160,7 +160,7 @@ function stop({ quiet = false } = {}) {
     }
   }
   rmSync(PIDS, { force: true });
-  if (!quiet) out(stopped ? green("Nimbus dihentikan.") : dim("Tidak ada yang berjalan."));
+  if (!quiet) out(stopped ? green("Nimbus stopped.") : dim("Nothing is running."));
 }
 
 async function snapshot() {
@@ -181,12 +181,12 @@ async function snapshot() {
 function showStatus(rows) {
   const lines = rows.map(({ service, pid, up, listening }) => {
     const dot = up ? green("●") : listening ? yellow("●") : red("○");
-    const state = up ? green("berjalan") : listening ? yellow("jalan di luar CLI") : dim("mati");
+    const state = up ? green("running") : listening ? yellow("running outside the CLI") : dim("stopped");
     return `${dot} ${service.name.padEnd(7)} ${state}${" ".repeat(Math.max(0, 20 - strip(state).length))}${dim(service.port ? `:${service.port}` : "")}${up ? dim(`  pid ${pid}`) : ""}`;
   });
-  lines.push("", `${autostartInstalled() ? green("●") : dim("○")} autostart ${autostartInstalled() ? green("aktif") : dim("mati")}`);
+  lines.push("", `${autostartInstalled() ? green("●") : dim("○")} autostart ${autostartInstalled() ? green("on") : dim("stopped")}`);
   if (rows.every((row) => row.up)) lines.push(`${cyan("↗")} ${cyan(url)}`);
-  box("Layanan", lines);
+  box("Services", lines);
 }
 
 async function status() {
@@ -196,9 +196,9 @@ async function status() {
 
 function logs(name, follow) {
   const service = SERVICES.find((item) => item.name === name);
-  if (!service) return fail(`Pilih salah satu: ${SERVICES.map((item) => item.name).join(", ")}`);
+  if (!service) return fail(`Choose one of: ${SERVICES.map((item) => item.name).join(", ")}`);
   const file = join(LOGS, `${name}.log`);
-  if (!existsSync(file)) return fail(`Belum ada log untuk ${name}.`);
+  if (!existsSync(file)) return fail(`There is no log for ${name} yet.`);
   const tail = readFileSync(file, "utf8").split(/\r?\n/).slice(-40).join("\n");
   out(tail);
   if (!follow) return;
@@ -219,7 +219,7 @@ function setup() {
   run("npm install");
   run("npm run build");
   run("npm run db:setup");
-  out(green("Selesai. Jalankan: nimbus start"));
+  out(green("Done. Run: nimbus start"));
 }
 
 function autostartInstalled() {
@@ -233,22 +233,22 @@ function autostartInstalled() {
 }
 
 function autostart(action) {
-  if (!win) return fail("Jalan otomatis hanya untuk Windows.");
-  if (action === "status" || !action) return out(autostartInstalled() ? green("Nimbus jalan otomatis saat login Windows.") : dim("Jalan otomatis mati. Aktifkan: nimbus autostart on"));
+  if (!win) return fail("Autostart is only for Windows.");
+  if (action === "status" || !action) return out(autostartInstalled() ? green("Nimbus starts automatically when you sign in to Windows.") : dim("Autostart is off. Turn it on: nimbus autostart on"));
   if (action === "off") {
-    if (!autostartInstalled()) return out(dim("Sudah mati."));
+    if (!autostartInstalled()) return out(dim("Already off."));
     execFileSync("schtasks", ["/Delete", "/TN", TASK, "/F"], { stdio: "ignore" });
-    return out(green("Jalan otomatis dimatikan."));
+    return out(green("Autostart turned off."));
   }
-  if (action !== "on") return fail("Pakai: nimbus autostart on | off | status");
+  if (action !== "on") return fail("Usage: nimbus autostart on | off | status");
   mkdirSync(STATE, { recursive: true });
-  // wscript menjalankan CLI tanpa jendela konsol yang berkedip.
+  // wscript runs the CLI without a flashing console window.
   const script = join(STATE, "start-hidden.vbs");
   const cli = fileURLToPath(import.meta.url);
   writeFileSync(script, `CreateObject("WScript.Shell").Run """${process.execPath}"" ""${cli}"" start --quiet", 0, False\r\n`);
-  // Jeda 20 detik memberi waktu PostgreSQL dan jaringan siap setelah login.
+  // A 20-second delay gives PostgreSQL and the network time to be ready after sign-in.
   execSync(`schtasks /Create /TN ${TASK} /TR "wscript.exe \\"${script}\\"" /SC ONLOGON /DELAY 0000:20 /RL LIMITED /F`, { stdio: "ignore" });
-  out(green("Nimbus akan jalan otomatis setiap kali kamu login ke Windows."), dim("Matikan: nimbus autostart off"));
+  out(green("Nimbus will start automatically every time you sign in to Windows."), dim("Turn off: nimbus autostart off"));
 }
 
 function which(command) {
@@ -268,11 +268,11 @@ async function doctor() {
       return major > 24 || (major === 24 && minor >= 7);
     }],
     ["File .env", () => existsSync(join(ROOT, ".env"))],
-    ["ffmpeg di PATH", () => which("ffmpeg")],
-    ["exiftool di PATH", () => which("exiftool")],
-    ["Sudah dibangun (nimbus setup)", built],
+    ["ffmpeg on PATH", () => which("ffmpeg")],
+    ["exiftool on PATH", () => which("exiftool")],
+    ["Already built (nimbus setup)", built],
     [`PostgreSQL ${env.PGHOST || "127.0.0.1"}:${env.PGPORT || 5432}`, () => portOpen(env.PGHOST || "127.0.0.1", Number(env.PGPORT) || 5432)],
-    ["Folder data (DATA_DIR)", () => Boolean(env.DATA_DIR) && existsSync(env.DATA_DIR)],
+    ["Data folder (DATA_DIR)", () => Boolean(env.DATA_DIR) && existsSync(env.DATA_DIR)],
   ];
   let bad = 0;
   for (const [label, test] of checks) {
@@ -280,7 +280,7 @@ async function doctor() {
     if (!ok) bad++;
     out(`  ${ok ? green("✓") : red("✗")} ${label}`);
   }
-  out(bad ? yellow(`${bad} hal perlu diperbaiki.`) : green("Semua siap."));
+  out(bad ? yellow(`${bad} thing(s) need fixing.`) : green("All set."));
 }
 
 function fail(message) {
@@ -293,41 +293,41 @@ function openBrowser() {
 }
 
 const COMMANDS = [
-  ["start", "Jalankan semua layanan di latar belakang"],
-  ["stop", "Hentikan semuanya"],
-  ["restart", "Hentikan lalu jalankan lagi"],
-  ["status", "Lihat layanan yang berjalan"],
-  ["logs <layanan> [-f]", "Baca log: api, worker, share, web. -f untuk mengikuti"],
-  ["open", "Buka Nimbus di browser"],
-  ["setup", "Pasang paket, bangun aplikasi, siapkan database"],
-  ["autostart on|off|status", "Jalan otomatis saat login Windows"],
-  ["doctor", "Periksa Node, .env, ffmpeg, exiftool, PostgreSQL"],
-  ["menu", "Menu interaktif (juga muncul bila `nimbus` dijalankan tanpa perintah)"],
-  ["help", "Tampilkan bantuan ini"],
+  ["start", "Start all services in the background"],
+  ["stop", "Stop everything"],
+  ["restart", "Stop, then start again"],
+  ["status", "Show the running services"],
+  ["logs <service> [-f]", "Read a log: api, worker, share, web. -f to follow"],
+  ["open", "Open Nimbus in the browser"],
+  ["setup", "Install packages, build the app, set up the database"],
+  ["autostart on|off|status", "Start automatically when you sign in to Windows"],
+  ["doctor", "Check Node, .env, ffmpeg, exiftool, PostgreSQL"],
+  ["menu", "Interactive menu (also shown when `nimbus` runs with no command)"],
+  ["help", "Show this help"],
 ];
 
 function help() {
   banner();
-  out(`  ${bold("Pemakaian")}  nimbus ${dim("<perintah>")}\n`);
+  out(`  ${bold("Usage")}  nimbus ${dim("<command>")}\n`);
   const width = Math.max(...COMMANDS.map(([name]) => name.length));
   for (const [name, text] of COMMANDS) out(`  ${cyan(name.padEnd(width))}  ${text}`);
-  out(`\n  ${bold("Contoh")}`);
-  out(dim("  nimbus start              # nyalakan Nimbus"));
-  out(dim("  nimbus logs web -f        # ikuti log web"));
-  out(dim("  nimbus autostart on       # jalan sendiri setiap login\n"));
+  out(`\n  ${bold("Examples")}`);
+  out(dim("  nimbus start              # start Nimbus"));
+  out(dim("  nimbus logs web -f        # follow the web log"));
+  out(dim("  nimbus autostart on       # start by itself at every sign-in\n"));
 }
 
-/** Menu panah atas/bawah. Status layanan diperbarui setiap kali menu digambar ulang. */
+/** An up/down arrow menu. The service status is refreshed each time the menu is redrawn. */
 async function menu() {
   const items = [
-    ["Jalankan", () => start()],
-    ["Hentikan", async () => stop()],
-    ["Mulai ulang", async () => (stop({ quiet: true }), await sleep(1000), start())],
-    ["Lihat log API", async () => logs("api", false)],
-    ["Buka di browser", async () => openBrowser()],
-    ["Jalan otomatis: nyalakan atau matikan", async () => autostart(autostartInstalled() ? "off" : "on")],
+    ["Start", () => start()],
+    ["Stop", async () => stop()],
+    ["Restart", async () => (stop({ quiet: true }), await sleep(1000), start())],
+    ["View the API log", async () => logs("api", false)],
+    ["Open in the browser", async () => openBrowser()],
+    ["Autostart: turn on or off", async () => autostart(autostartInstalled() ? "off" : "on")],
     ["Periksa kebutuhan", () => doctor()],
-    ["Keluar", null],
+    ["Quit", null],
   ];
   const stdin = process.stdin;
   const raw = (on) => stdin.setRawMode?.(on);
@@ -343,7 +343,7 @@ async function menu() {
     showStatus(rows);
     out();
     items.forEach(([label], position) => out(position === index ? cyan(`  ❯ ${label}`) : `    ${label}`));
-    out(dim("\n  ↑↓ pilih   Enter jalankan   q keluar"));
+    out(dim("\n  ↑↓ choose   Enter run   q quit"));
     const pressed = await key();
     if (pressed === "q" || pressed === "\x03" || pressed === "\x1b") break;
     if (pressed === "\x1b[A") index = (index + items.length - 1) % items.length;
@@ -355,7 +355,7 @@ async function menu() {
       raw(false);
       await run();
       process.exitCode = 0;
-      out(dim("\n  Tekan tombol apa saja untuk kembali..."));
+      out(dim("\n  Press any key to go back..."));
       raw(true);
       await key();
     }
@@ -408,6 +408,6 @@ switch (command) {
     help();
     break;
   default:
-    fail(`Perintah tidak dikenal: ${command}`);
+    fail(`Unknown command: ${command}`);
     help();
 }

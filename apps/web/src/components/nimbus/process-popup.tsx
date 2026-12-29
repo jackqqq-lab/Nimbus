@@ -13,7 +13,7 @@ import type { Uploads } from "@/lib/uploads";
 import { Spinner, ToastCard } from "./toast";
 import { UploadPanel } from "./upload-panel";
 
-/** Semua proses yang sedang berjalan, di pojok kanan bawah. Kosong, jadi tak terlihat, kalau tidak ada yang berjalan. */
+/** Every process that is running, in the bottom-right corner. Empty, so invisible, when nothing is running. */
 export function ProcessPopup({ uploads }: { uploads: Uploads }) {
   return (
     <>
@@ -30,7 +30,7 @@ function Processing() {
   const t = useTranslations("photos");
   const client = useQueryClient();
   const processing = useQuery(statusQuery).data?.processing ?? 0;
-  // Foto baru muncul di galeri begitu selesai diproses, tanpa menunggu semuanya.
+  // New photos appear in the gallery as soon as they finish processing, without waiting for all of them.
   useEffect(() => {
     refreshTimeline(client);
   }, [processing, client]);

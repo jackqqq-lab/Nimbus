@@ -1,144 +1,143 @@
 # Nimbus Design System
 
-> Versi 1.1 · 20 Des 2026 · Status: dipakai di development. Ikuti [Riwayat perubahan](#16-riwayat-perubahan) di akhir dokumen.
-> Sumber visual: [kanvas desain Nimbus](https://claude.ai/artifact/HxieTy3WK12rZ2TvftQGhd) (papan arah visual, layar Photos, Drive, viewer HP, impor, logo)
+> Version 1.1 · 20 Dec 2026 · Status: in use during development. Follow the [Change log](#16-change-log) at the end of this document.
+> Visual source: [the Nimbus design canvas](https://claude.ai/artifact/HxieTy3WK12rZ2TvftQGhd) (visual direction board, Photos screens, Drive, phone viewer, import, logo)
 
-Dokumen ini adalah sumber kebenaran tampilan Nimbus. Ditulis untuk dua pembaca: **AI/developer** yang menulis kode (aturan tegas, token siap pakai) dan **manusia** yang ingin paham arah desainnya (penjelasan singkat di tiap bagian).
+This document is the source of truth for how Nimbus looks. It is written for two readers: the **AI/developer** who writes the code (firm rules, ready-to-use tokens) and the **human** who wants to understand the design direction (a short explanation in each section).
 
-**Cara membaca untuk AI:**
-- Kata **WAJIB** dan **JANGAN** adalah aturan keras. **Sebaiknya** adalah default yang boleh dilanggar dengan alasan jelas.
-- Selalu pakai token (CSS variable atau kelas Tailwind dari token). JANGAN menulis nilai hex, px, atau durasi langsung di komponen.
-- Kalau ada yang tidak tercakup di sini, ikuti pola komponen terdekat lalu catat di bagian [Keputusan terbuka](#15-keputusan-terbuka).
+**How to read it as an AI:**
+- The words **MUST** and **DO NOT** are hard rules. **Should** is a default that may be broken with a clear reason.
+- Always use tokens (CSS variables or Tailwind classes built from tokens). DO NOT write hex values, px values, or durations directly in components.
+- If something isn't covered here, follow the closest component's pattern, then note it in [Open decisions](#15-open-decisions).
 
 ---
 
-## Daftar isi
+## Table of contents
 
-1. [Prinsip](#1-prinsip)
-2. [Stack UI](#2-stack-ui)
-3. [Token warna](#3-token-warna)
-4. [Tipografi](#4-tipografi)
-5. [Ruang, sudut, bayangan](#5-ruang-sudut-bayangan)
-6. [Panel solid](#6-panel-solid)
-7. [Ikon](#7-ikon)
-8. [Gerak](#8-gerak)
-9. [Layout & responsif](#9-layout--responsif)
-10. [Komponen](#10-komponen)
-11. [Pola UX](#11-pola-ux)
-12. [Bahasa & teks (i18n)](#12-bahasa--teks-i18n)
-13. [Aksesibilitas](#13-aksesibilitas)
+1. [Principles](#1-principles)
+2. [UI stack](#2-ui-stack)
+3. [Color tokens](#3-color-tokens)
+4. [Typography](#4-typography)
+5. [Space, corners, shadows](#5-space-corners-shadows)
+6. [Solid panels](#6-solid-panels)
+7. [Icons](#7-icons)
+8. [Motion](#8-motion)
+9. [Layout & responsive](#9-layout--responsive)
+10. [Components](#10-components)
+11. [UX patterns](#11-ux-patterns)
+12. [Language & text (i18n)](#12-language--text-i18n)
+13. [Accessibility](#13-accessibility)
 14. [Logo](#14-logo)
-15. [Keputusan terbuka](#15-keputusan-terbuka)
-16. [Riwayat perubahan](#16-riwayat-perubahan)
+15. [Open decisions](#15-open-decisions)
+16. [Change log](#16-change-log)
 
 ---
 
-## 1. Prinsip
+## 1. Principles
 
-| # | Prinsip | Artinya dalam kode |
+| # | Principle | What it means in code |
 |---|---|---|
-| 1 | **Konten di depan** | Chrome UI netral dan tipis, bernuansa iCloud Photos dan Google Foto: latar putih kebiruan, grid foto rapat (gap 3 px) tanpa bingkai. Warna kuat dipakai untuk aksi, dan artinya tetap di semua layar. |
-| 2 | **Akrab, bukan tiruan** | Pola yang dikenal dari iCloud Photos dan Google Foto (Library, Album, Live Photo, sidebar dengan item aktif berbentuk pil, header bulan besar) dengan logo, ikon, font, dan nama milik Nimbus. JANGAN memakai logo, ikon, font, atau nama produk Apple atau Google. |
-| 3 | **Cepat terasa** | Thumbnail dulu, resolusi penuh menyusul. Grid besar WAJIB virtualized. Skeleton, bukan spinner, untuk area konten. |
-| 4 | **Satu rumah, dua ruang** | Photos dan Drive berbagi sidebar, pencarian, toolbar, dan token yang sama. |
-| 5 | **Privasi terlihat** | Semua yang terbuka ke publik (link berbagi via Funnel) WAJIB ditandai warna `--share` dan ikon berbagi. |
-| 6 | **HP dulu, laptop juga** | Target sentuh minimal 44 × 44 px. Semua layar WAJIB berfungsi di lebar 360 px. |
+| 1 | **Content in front** | The UI chrome is neutral and thin, in the spirit of iCloud Photos and Google Photos: a bluish-white background and a tight photo grid (3 px gap) without frames. Strong color is used for actions, and its meaning stays the same on every screen. |
+| 2 | **Familiar, not a copy** | Patterns known from iCloud Photos and Google Photos (Library, Album, Live Photo, a sidebar with a pill-shaped active item, large month headers) with Nimbus's own logo, icons, fonts, and name. DO NOT use Apple or Google logos, icons, fonts, or product names. |
+| 3 | **Feels fast** | Thumbnail first, full resolution follows. A large grid MUST be virtualized. Skeletons, not spinners, for content areas. |
+| 4 | **One home, two spaces** | Photos and Drive share the same sidebar, search, toolbar, and tokens. |
+| 5 | **Privacy is visible** | Anything open to the public (share links through Funnel) MUST be marked with the `--share` color and a share icon. |
+| 6 | **Phone first, laptop too** | Touch targets of at least 44 × 44 px. Every screen MUST work at a width of 360 px. |
 
 ---
 
-## 2. Stack UI
+## 2. UI stack
 
-Dipilih karena cocok dengan arah visual (token CSS, panel solid, komponen aksesibel) dan berjalan langsung di Windows 10 tanpa Docker.
+Chosen because it fits the visual direction (CSS tokens, solid panels, accessible components) and runs directly on Windows 10 without Docker.
 
-| Kebutuhan | Pilihan | Catatan |
+| Need | Choice | Notes |
 |---|---|---|
-| Framework | **Next.js 16** (App Router) + React + TypeScript | Versi stabil terbaru saat ini 16.x ([nextjs.org/blog](https://nextjs.org/blog)). |
-| Styling | **Tailwind CSS v4** | Konfigurasi CSS-first lewat `@theme`, cocok untuk token di bawah ([Tailwind v4](https://tailwindcss.com/blog/tailwindcss-v4)). |
-| Komponen dasar | **shadcn/ui** (di atas Radix) | Sudah mendukung Tailwind v4 ([shadcn/ui Tailwind v4](https://ui.shadcn.com/docs/tailwind-v4)). Komponen disalin ke repo, jadi bebas di-restyle ke gaya Nimbus. |
-| Ikon | **lucide-react** | Gaya garis 2 px, sesuai bagian 7. |
-| Font | `next/font/google` → Plus Jakarta Sans, JetBrains Mono | Di-host sendiri saat build, jadi tetap jalan offline di localhost. |
-| Tema terang/gelap | **next-themes** | Atribut `data-theme` di `<html>`. |
-| i18n | **next-intl** | Bahasa default `id`, siap `en`. |
-| Grid virtual | **@tanstack/react-virtual** | Untuk library puluhan ribu foto. |
-| Animasi | CSS transition untuk hampir semua. **Motion** hanya untuk transisi thumbnail → viewer. | Lihat bagian 8. |
+| Framework | **Next.js 16** (App Router) + React + TypeScript | The latest stable version at the moment is 16.x ([nextjs.org/blog](https://nextjs.org/blog)). |
+| Styling | **Tailwind CSS v4** | CSS-first configuration through `@theme`, which suits the tokens below ([Tailwind v4](https://tailwindcss.com/blog/tailwindcss-v4)). |
+| Base components | **shadcn/ui** (on top of Radix) | Already supports Tailwind v4 ([shadcn/ui Tailwind v4](https://ui.shadcn.com/docs/tailwind-v4)). Components are copied into the repo, so they are free to restyle to Nimbus's look. |
+| Icons | **lucide-react** | A 2 px line style, matching section 7. |
+| Font | `next/font/google` → Plus Jakarta Sans, JetBrains Mono | Self-hosted at build time, so it still works offline on localhost. |
+| Light/dark theme | **next-themes** | A `data-theme` attribute on `<html>`. |
+| i18n | **next-intl** | The default and only language is `en`. |
+| Virtual grid | **@tanstack/react-virtual** | For a library of tens of thousands of photos. |
+| Animation | CSS transitions for almost everything. **Motion** only for the thumbnail → viewer transition. | See section 8. |
 
-Struktur folder yang disarankan:
+The suggested folder structure:
 
 ```
 src/
-├─ app/                 # route Next.js
+├─ app/                 # Next.js routes
 ├─ components/
-│  ├─ ui/               # komponen shadcn yang sudah di-restyle
-│  └─ nimbus/           # komponen khusus: PhotoTile, LiveBadge, ...
+│  ├─ ui/               # restyled shadcn components
+│  └─ nimbus/           # special components: PhotoTile, LiveBadge, ...
 ├─ styles/
-│  └─ tokens.css        # SEMUA token di dokumen ini
+│  └─ tokens.css        # ALL the tokens in this document
 └─ messages/
-   ├─ id.json
    └─ en.json
 ```
 
 ---
 
-## 3. Token warna
+## 3. Color tokens
 
-Warna dan font bisa dikustomisasi di akhir development. Karena itu semua nilai WAJIB lewat token di satu file `tokens.css`, supaya ganti tema cukup di satu tempat.
+Colors and fonts may be customized at the end of development. For that reason every value MUST go through a token in one `tokens.css` file, so changing the theme happens in one place.
 
-### 3.1 Token semantik
+### 3.1 Semantic tokens
 
-Paletnya mengikuti penataan warna Google Foto (latar putih kebiruan, abu netral, aksen biru, item aktif berupa pil biru muda) dan iCloud Photos (biru sebagai warna aksi). Mode gelap memakai abu arang netral, bukan biru malam.
+The palette follows Google Photos's color layout (a bluish-white background, neutral gray, a blue accent, an active item as a light-blue pill) and iCloud Photos (blue as the action color). Dark mode uses a neutral charcoal gray, not midnight blue.
 
-| Token | Terang | Gelap | Dipakai untuk |
+| Token | Light | Dark | Used for |
 |---|---|---|---|
-| `--bg` | `#F8FAFD` | `#131314` | latar halaman |
-| `--surface` | `#FFFFFF` | `#1E1F20` | kartu, tabel, panel solid |
-| `--surface-muted` | `#F1F3F4` | `#28292A` | latar segmented control, skeleton |
-| `--border` | `#DADCE0` | `#444746` | garis tepi, pemisah |
-| `--text` | `#1F1F1F` | `#E3E3E3` | teks utama |
-| `--text-muted` | `#5F6368` | `#C4C7C5` | teks sekunder, label |
-| `--accent` | `#1A73E8` | `#1A73E8` | tombol utama, item aktif, cincin fokus |
-| `--accent-fg` | `#FFFFFF` | `#FFFFFF` | teks di atas `--accent` dan warna fungsi solid |
-| `--accent-soft` | `#E8EAED` | `#37393C` | latar item aktif atau terpilih (pil sidebar, segmented, chip). Abu-abu netral, bukan biru: sedikit lebih gelap dari panel di tema terang, sedikit lebih terang di tema gelap. |
-| `--accent-text` | `#0842A0` | `#A8C7FA` | teks aksen di atas latar lembut |
+| `--bg` | `#F8FAFD` | `#131314` | the page background |
+| `--surface` | `#FFFFFF` | `#1E1F20` | cards, tables, solid panels |
+| `--surface-muted` | `#F1F3F4` | `#28292A` | the segmented control background, skeletons |
+| `--border` | `#DADCE0` | `#444746` | edge lines, dividers |
+| `--text` | `#1F1F1F` | `#E3E3E3` | main text |
+| `--text-muted` | `#5F6368` | `#C4C7C5` | secondary text, labels |
+| `--accent` | `#1A73E8` | `#1A73E8` | the main button, active item, focus ring |
+| `--accent-fg` | `#FFFFFF` | `#FFFFFF` | text on `--accent` and on solid functional colors |
+| `--accent-soft` | `#E8EAED` | `#37393C` | the background of an active or selected item (sidebar pill, segmented, chip). Neutral gray, not blue: a bit darker than the panel in the light theme, a bit lighter in the dark theme. |
+| `--accent-text` | `#0842A0` | `#A8C7FA` | accent text on a soft background |
 
-Di mode gelap, warna isian tombol sengaja sama dengan mode terang (lebih dalam, teks putih). JANGAN memakai warna pastel terang sebagai isian di mode gelap.
+In dark mode the button fill color is deliberately the same as in light mode (deeper, with white text). DO NOT use a light pastel color as a fill in dark mode.
 
-### 3.2 Warna fungsi dan warna ruang
+### 3.2 Functional colors and space colors
 
-Setiap warna punya tiga varian: penuh (isian, titik, ikon), lembut (latar), dan teks (di atas latar lembut). Warna ruang (Favorit, Album, Drive) hanya dipakai untuk penanda kecil seperti hati favorit dan segmen meter penyimpanan. `--accent` tidak berganti per ruang: selalu biru.
+Every color has three variants: full (fills, dots, icons), soft (backgrounds), and text (on a soft background). Space colors (Favorites, Album, Drive) are only used for small markers such as the favorite heart and the storage meter segments. `--accent` does not change per space: it is always blue.
 
-| Fungsi / ruang | Token | Penuh | Lembut (terang) | Teks (terang) |
+| Function / space | Token | Full | Soft (light) | Text (light) |
 |---|---|---|---|---|
-| Library | `--photos` | `#1A73E8` | `#E8EAED` (gelap `#37393C`) | `#0842A0` |
-| Favorit | `--fav` | `#D6204F` | `#FDE0E8` | `#A1103A` |
+| Library | `--photos` | `#1A73E8` | `#E8EAED` (dark `#37393C`) | `#0842A0` |
+| Favorites | `--fav` | `#D6204F` | `#FDE0E8` | `#A1103A` |
 | Album | `--album` | `#B06000` | `#FEEFC3` | `#7A4100` |
 | Drive | `--drive` | `#0F766E` | `#CCFBF1` | `#115E59` |
-| Dibagikan publik | `--share` | `#7C3AED` (gelap `#8046EE`) | `#EDE9FE` | `#5B21B6` |
-| Sukses / terima / impor | `--success` | `#188038` | `#CEEAD6` | `#0D652D` |
-| Hapus / error | `--danger` | `#D93025` | `#FAD2CF` | `#A50E0E` |
+| Publicly shared | `--share` | `#7C3AED` (dark `#8046EE`) | `#EDE9FE` | `#5B21B6` |
+| Success / accept / import | `--success` | `#188038` | `#CEEAD6` | `#0D652D` |
+| Delete / error | `--danger` | `#D93025` | `#FAD2CF` | `#A50E0E` |
 | Live Photo | `--live` | `#4DA3FF` | `#FEF3C7` | `#92400E` |
 
-Kontras teks putih di atas warna penuh terang: Library 4,5, Favorit 5,0, Album 4,7, Drive 5,5, Berbagi 5,7, Sukses 5,0, Hapus 4,8. JANGAN memakai warna penuh sebagai teks di atas putih. Pakai varian "Teks".
+The contrast of white text on the light full colors: Library 4.5, Favorites 5.0, Album 4.7, Drive 5.5, Share 5.7, Success 5.0, Delete 4.8. DO NOT use a full color as text on white. Use the "Text" variant.
 
-### 3.3 Warna tombol dan ikon
+### 3.3 Button and icon colors
 
-Semua tombol dan ikon navigasi berwarna **biru** (`--accent`). Hanya dua warna lain yang boleh jadi isian tombol, karena artinya tetap:
+All buttons and navigation icons are **blue** (`--accent`). Only two other colors may be a button fill, because their meaning stays fixed:
 
-| Aksi | Warna |
+| Action | Color |
 |---|---|
-| Semua aksi biasa (Upload, Cari, Album baru, Bagikan, Salin link, Buat link) | `--accent` biru |
-| Terima, Mulai impor | `--success` hijau |
-| Hapus, Cabut, Kosongkan, konfirmasi penghapusan | `--danger` merah |
+| All regular actions (Upload, Search, New album, Share, Copy link, Create link) | `--accent` blue |
+| Accept, Start import | `--success` green |
+| Delete, Revoke, Empty, delete confirmation | `--danger` red |
 
-Pengecualian kecil yang menandai keadaan, bukan aksi: hati Favorit yang aktif berwarna `--fav`, dan ikon "dibagikan" di tabel Drive berwarna `--share`.
+Small exceptions mark a state, not an action: an active Favorites heart is `--fav`, and the "shared" icon in the Drive table is `--share`.
 
 ### 3.4 `tokens.css`
 
-Sumber kebenaran nilai ada di `apps/web/src/styles/tokens.css`. Ringkasnya:
+The source of truth for the values is `apps/web/src/styles/tokens.css`. In short:
 
 ```css
 @theme inline {
   --color-accent: var(--accent);          /* + -fg, -soft, -text */
-  --color-fav: var(--fav);                /* + -soft, -text; sama untuk album, drive, share, success, danger */
+  --color-fav: var(--fav);                /* + -soft, -text; the same for album, drive, share, success, danger */
   --radius-thumb: 4px;  --radius-sm: 10px;  --radius-md: 14px;
   --radius-lg: 20px;    --radius-xl: 26px;  --radius-pill: 999px;
 }
@@ -156,59 +155,59 @@ Sumber kebenaran nilai ada di `apps/web/src/styles/tokens.css`. Ringkasnya:
 
 ---
 
-## 4. Tipografi
+## 4. Typography
 
-Satu keluarga huruf: **Plus Jakarta Sans** (gratis, dibuat desainer Indonesia). **JetBrains Mono** hanya untuk path, checksum, dan kode.
+One type family: **Plus Jakarta Sans** (free, made by an Indonesian designer). **JetBrains Mono** only for paths, checksums, and code.
 
-| Peran | Ukuran / tinggi baris | Berat | Spasi huruf | Contoh |
+| Role | Size / line height | Weight | Letter spacing | Example |
 |---|---|---|---|---|
-| Display | 40 / 44 | 800 | −0.03em | "Desember 2026" di header bulan |
-| Judul | 28 / 34 | 700 | −0.02em | judul album, judul halaman |
-| Judul toolbar | 22 / 28 | 800 | −0.02em | judul di toolbar |
-| Subjudul | 18 / 26 | 600 | 0 | "Sabtu, 19 Des · Ubud" |
-| Body | 15 / 22 | 400 | 0 | teks umum |
-| Body kecil | 14 / 20 | 500 | 0 | item sidebar, sel tabel |
-| Caption | 12 / 16 | 600 | 0 | nama file, ukuran, meta |
-| Label | 11 / 14 | 700 | 0.08em, UPPERCASE | judul grup sidebar |
+| Display | 40 / 44 | 800 | −0.03em | "December 2026" in the month header |
+| Title | 28 / 34 | 700 | −0.02em | an album title, a page title |
+| Toolbar title | 22 / 28 | 800 | −0.02em | the title in the toolbar |
+| Subtitle | 18 / 26 | 600 | 0 | "Saturday, 19 Dec · Ubud" |
+| Body | 15 / 22 | 400 | 0 | general text |
+| Small body | 14 / 20 | 500 | 0 | sidebar items, table cells |
+| Caption | 12 / 16 | 600 | 0 | file name, size, meta |
+| Label | 11 / 14 | 700 | 0.08em, UPPERCASE | sidebar group titles |
 
-Aturan:
-- WAJIB `font-variant-numeric: tabular-nums` untuk ukuran file, jumlah, tanggal, durasi video.
-- Format angka dan tanggal WAJIB lewat `Intl` sesuai locale (`24.318` untuk id, `24,318` untuk en). JANGAN memformat manual.
-- Teks minimal 12 px. JANGAN lebih kecil, termasuk badge.
+Rules:
+- `font-variant-numeric: tabular-nums` is REQUIRED for file sizes, counts, dates, and video durations.
+- Number and date formats MUST go through `Intl` for the locale (`24,318` for en). DO NOT format them by hand.
+- Text is at least 12 px. DO NOT go smaller, badges included.
 
 ---
 
-## 5. Ruang, sudut, bayangan
+## 5. Space, corners, shadows
 
-**Spasi:** kelipatan 4 px. Skala yang dipakai: 4, 8, 12, 16, 20, 24, 32, 48, 64. Di Tailwind v4 ini sesuai skala default (`p-1` = 4 px).
+**Spacing:** multiples of 4 px. The scale in use: 4, 8, 12, 16, 20, 24, 32, 48, 64. In Tailwind v4 this matches the default scale (`p-1` = 4 px).
 
-**Sudut:** makin besar elemennya, makin bulat, seperti awan.
+**Corners:** the bigger the element, the rounder it is, like a cloud.
 
-| Elemen | Token |
+| Element | Token |
 |---|---|
-| Thumbnail foto | `--radius-thumb` (4 px) |
-| Chip kecil, item menu | `--radius-sm` (10 px) |
-| Input, menu dropdown | `--radius-md` (14 px) |
-| Kartu, tabel | `--radius-lg` (20 px) |
+| Photo thumbnail | `--radius-thumb` (4 px) |
+| Small chip, menu item | `--radius-sm` (10 px) |
+| Input, dropdown menu | `--radius-md` (14 px) |
+| Card, table | `--radius-lg` (20 px) |
 | Panel (sidebar, toolbar, sheet) | `--radius-xl` (26 px) |
-| Semua tombol, item sidebar, segmented control, badge | `--radius-pill` |
+| All buttons, sidebar items, segmented control, badges | `--radius-pill` |
 
-**Bayangan:** hanya untuk lapisan yang melayang (menu, modal, viewer, panel). Kartu di atas `--bg` cukup pakai garis tepi `--border`, tanpa bayangan.
+**Shadows:** only for floating layers (menus, modals, viewer, panels). A card on `--bg` only needs a `--border` edge line, without a shadow.
 
 ---
 
-## 6. Panel solid
+## 6. Solid panels
 
-Nimbus **tidak memakai efek kaca**. Sidebar, toolbar, bar pilihan, toast, dan panel unggahan adalah panel solid yang mengambang 12 px dari tepi, dengan garis tepi tipis dan bayangan lembut. Pemilik memilih tampilan ini karena lebih tenang dan lebih mudah dibaca di atas foto.
+Nimbus **does not use glass effects**. The sidebar, toolbar, selection bar, toast, and upload panel are solid panels that float 12 px from the edge, with a thin border and a soft shadow. The owner chose this look because it is calmer and easier to read over photos.
 
-### 6.1 Varian
+### 6.1 Variants
 
-| Varian | Latar | Dipakai di |
+| Variant | Background | Used in |
 |---|---|---|
-| `panel` | `--surface`, garis `--border`, bayangan `--float` | sidebar, toolbar, bottom bar, bar pilihan, toast, panel unggahan |
-| `panel-dark` | `#18181A`, garis putih 14%, teks putih | kontrol di viewer foto dan pratinjau Drive (selalu gelap, apa pun temanya) |
+| `panel` | `--surface`, a `--border` line, a `--float` shadow | the sidebar, toolbar, bottom bar, selection bar, toast, upload panel |
+| `panel-dark` | `#18181A`, a white line at 14%, white text | the controls in the photo viewer and the Drive preview (always dark, whatever the theme) |
 
-### 6.2 Implementasi
+### 6.2 Implementation
 
 ```css
 @utility panel {
@@ -224,176 +223,176 @@ Nimbus **tidak memakai efek kaca**. Sidebar, toolbar, bar pilihan, toast, dan pa
 }
 ```
 
-### 6.3 Aturan
+### 6.3 Rules
 
-- WAJIB: panel hanya untuk **navigasi dan kontrol**. JANGAN dipakai untuk konten (kartu foto, isi tabel, teks panjang).
-- JANGAN memakai `backdrop-filter`, transparansi, atau kilau tepi pada panel. Tidak ada pengaturan efek kaca.
-- Panel boleh menumpuk paling banyak 2 lapis. Elemen di dalam panel memakai `--surface-muted` untuk membedakan diri.
+- MUST: a panel is only for **navigation and controls**. DO NOT use it for content (photo cards, table contents, long text).
+- DO NOT use `backdrop-filter`, transparency, or edge shine on a panel. There is no glass effect setting.
+- Panels may stack at most 2 layers. Elements inside a panel use `--surface-muted` to set themselves apart.
 
 ---
 
-## 7. Ikon
+## 7. Icons
 
-- Library: **lucide-react**, garis 2 px, ujung membulat, grid 24 px.
-- Ukuran: 16 (di dalam badge), 18 (di tombol), 20 (sidebar), 24 (bottom bar dan viewer).
-- Warna ikon ikut `currentColor`. Ikon di item aktif ikut `--accent-text`.
-- JANGAN memakai emoji sebagai ikon. JANGAN memakai ikon atau logo merek lain.
-- Ikon tanpa label WAJIB punya `aria-label` di tombolnya. Ikon dekoratif WAJIB `aria-hidden="true"`.
+- Library: **lucide-react**, 2 px strokes, rounded ends, a 24 px grid.
+- Sizes: 16 (inside a badge), 18 (in a button), 20 (sidebar), 24 (bottom bar and viewer).
+- The icon color follows `currentColor`. The icon on an active item follows `--accent-text`.
+- DO NOT use emoji as icons. DO NOT use other brands' icons or logos.
+- An icon without a label MUST have an `aria-label` on its button. A decorative icon MUST be `aria-hidden="true"`.
 
-Pemetaan ikon inti:
+The core icon mapping:
 
-| Konsep | Ikon lucide |
+| Concept | Lucide icon |
 |---|---|
 | Library | `Image` |
-| Favorit | `Heart` |
-| Live Photo | ikon kustom `LiveIcon`: 2 lingkaran + 1 lingkaran putus-putus, warna `--live` |
+| Favorites | `Heart` |
+| Live Photo | the custom `LiveIcon`: 2 circles + 1 dashed circle, color `--live` |
 | Video | `Video` |
 | Album | `Layers` |
-| File / folder Drive | `Folder`, `File` |
-| Terbaru | `Clock` |
-| Impor | `Download` |
+| Drive file / folder | `Folder`, `File` |
+| Recent | `Clock` |
+| Import | `Download` |
 | Upload | `Upload` |
-| Dibagikan | `Share` (warna `--share`) |
-| Sampah | `Trash2` |
-| Cari | `Search` |
+| Shared | `Share` (color `--share`) |
+| Trash | `Trash2` |
+| Search | `Search` |
 
 ---
 
-## 8. Gerak
+## 8. Motion
 
-| Interaksi | Durasi | Easing |
+| Interaction | Duration | Easing |
 |---|---|---|
-| Hover, fokus, ganti warna | `--duration-fast` (160 ms) | `--ease-out` |
-| Buka menu, toast muncul | 200 ms | `--ease-out` |
-| Buka viewer (thumbnail membesar ke layar penuh) | `--duration-base` (240 ms) | `--ease-out`, pakai Motion `layoutId` |
-| Mulai putar Live Photo saat hover | tunda 400 ms, lalu fade-in video 160 ms | linear |
+| Hover, focus, color change | `--duration-fast` (160 ms) | `--ease-out` |
+| Opening a menu, a toast appearing | 200 ms | `--ease-out` |
+| Opening the viewer (the thumbnail grows to full screen) | `--duration-base` (240 ms) | `--ease-out`, using Motion `layoutId` |
+| A Live Photo starting to play on hover | a 400 ms delay, then the video fades in over 160 ms | linear |
 
-- WAJIB: hormati `prefers-reduced-motion`. Saat aktif, semua transisi posisi dan skala dimatikan (langsung ke kondisi akhir), dan Live Photo tidak diputar otomatis saat hover.
-- JANGAN memakai animasi yang berjalan sendiri terus-menerus (carousel otomatis, shimmer di luar skeleton).
+- MUST: respect `prefers-reduced-motion`. When it is on, every position and scale transition is turned off (straight to the end state), and a Live Photo doesn't autoplay on hover.
+- DO NOT use animations that keep running by themselves (an automatic carousel, a shimmer outside a skeleton).
 
 ---
 
-## 9. Layout & responsif
+## 9. Layout & responsive
 
-| Lebar | Navigasi | Grid foto |
+| Width | Navigation | Photo grid |
 |---|---|---|
-| ≥ 1280 px | Sidebar panel 236 px, mengambang 12 px dari tepi | 6–8 kolom |
-| 1024–1279 px | Sidebar panel 236 px | 5 kolom |
-| 768–1023 px | Sidebar ikon 72 px | 4 kolom |
-| < 768 px | **Bottom bar panel** 4 tab: Library, Album, Drive, Lainnya | 3 kolom |
+| ≥ 1280 px | A 236 px sidebar panel, floating 12 px from the edge | 6–8 columns |
+| 1024–1279 px | A 236 px sidebar panel | 5 columns |
+| 768–1023 px | A 72 px icon sidebar | 4 columns |
+| < 768 px | A **bottom bar panel** with 4 tabs: Library, Album, Drive, More | 3 columns |
 
-- Toolbar atas: panel setinggi 68 px, mengambang 12 px dari tepi. Konten grid scroll di bawah toolbar.
-- Grid foto: gap 3 px, thumbnail persegi, dikelompokkan per hari dengan header tanggal + lokasi.
-- Scrubber tanggal di sisi kanan grid (desktop) untuk loncat bulan/tahun.
-- Panel detail Drive: panel 320 px di kanan. Di HP berubah jadi bottom sheet.
-- Halaman WAJIB tidak scroll horizontal di 360 px. Tabel lebar dibungkus `overflow-x: auto`.
+- The top toolbar: a 68 px high panel, floating 12 px from the edge. The grid content scrolls under the toolbar.
+- The photo grid: a 3 px gap, square thumbnails, grouped by day with a date + location header.
+- A date scrubber on the right side of the grid (desktop) to jump to a month or year.
+- The Drive detail panel: a 320 px panel on the right. On a phone it becomes a bottom sheet.
+- Pages MUST NOT scroll horizontally at 360 px. A wide table is wrapped in `overflow-x: auto`.
 
 ---
 
-## 10. Komponen
+## 10. Components
 
-Komponen dasar diambil dari shadcn/ui lalu di-restyle dengan token di atas. Komponen khusus Nimbus diberi prefix folder `components/nimbus/`.
+Base components are taken from shadcn/ui and restyled with the tokens above. Components specific to Nimbus live under the `components/nimbus/` folder.
 
-### 10.1 Tombol
+### 10.1 Buttons
 
-Semua tombol berbentuk **pil** (`--radius-pill`), seperti iCloud Photos dan Google Foto.
+All buttons are **pills** (`--radius-pill`), like iCloud Photos and Google Photos.
 
-| Varian | Tampilan | Kapan |
+| Variant | Look | When |
 |---|---|---|
-| `primary` | isian `--accent` biru, teks `--accent-fg`, kilau tipis | aksi utama (Upload, Lanjut, Cari, Album baru, Buat link) |
-| `success` | isian `--success` hijau | Terima, Mulai impor |
-| `danger` | isian `--danger` merah | konfirmasi hapus, Cabut |
-| `danger-soft` | latar `--danger-soft`, teks `--danger-text` | Hapus atau Kosongkan di toolbar |
-| `secondary` | latar `--surface`, garis `--border` | aksi kedua |
-| `soft` | latar `--accent-soft`, teks `--accent-text` | aksi ringan (Bagikan, Salin link) |
-| `ghost` | tanpa latar, hover `--surface-muted` | aksi di toolbar, bar pilihan, dan viewer |
+| `primary` | a blue `--accent` fill, `--accent-fg` text, a thin shine | the main action (Upload, Continue, Search, New album, Create link) |
+| `success` | a green `--success` fill | Accept, Start import |
+| `danger` | a red `--danger` fill | delete confirmation, Revoke |
+| `danger-soft` | a `--danger-soft` background, `--danger-text` text | Delete or Empty in the toolbar |
+| `secondary` | a `--surface` background, a `--border` line | the second action |
+| `soft` | an `--accent-soft` background, `--accent-text` text | a light action (Share, Copy link) |
+| `ghost` | no background, `--surface-muted` on hover | actions in the toolbar, selection bar, and viewer |
 
-- WAJIB: biru untuk semua aksi biasa. JANGAN menambah warna isian tombol baru tanpa mencatatnya di sini.
-- Tinggi 44 px (default) atau 40 px (toolbar desktop).
-- Ikon 18 px di kiri label, jarak 8 px.
+- MUST: blue for all regular actions. DO NOT add a new button fill color without noting it here.
+- Height 44 px (default) or 40 px (desktop toolbar).
+- An 18 px icon to the left of the label, an 8 px gap.
 
-### 10.2 Komponen khusus Nimbus
+### 10.2 Components specific to Nimbus
 
-| Komponen | Isi dan perilaku |
+| Component | Contents and behavior |
 |---|---|
-| `Panel` | utilitas `panel` atau `panel-dark` (bagian 6). |
-| `Sidebar` | logo + grup PHOTOS / DRIVE / LAINNYA, item 40 px. Item aktif: latar `--accent` 14%, teks `--accent-text`. Progres impor tampil sebagai persen di item Impor. Meter disk di bawah. |
-| `Toolbar` | judul + meta, tombol Upload. Jenis dan skala waktu ada di baris kontrol di bawahnya. |
-| `KindFilter` | `Segmented` jenis di dalam `ViewControls`. Pilihan disimpan di `localStorage` dan berlaku di semua tampilan foto. Tetap tampil walau hasilnya kosong supaya bisa kembali ke Semua. |
-| `FilterChips` | pil `--accent-soft` untuk tanggal (dari Kenangan) atau area (dari Peta) yang sedang menyaring Library, dengan tombol X. Tinggi 36 px (44 px di layar sentuh). |
-| `DriveSearch` | input pil di atas tabel Drive, menyaring nama file di folder yang dibuka (tanpa pindah halaman). Kosong lagi saat pindah folder. |
-| `SettingsPage` | bagian Tampilan (tema), Live Photo (putar otomatis), Akun (Keluar, tombol `danger`). Semua pilihan memakai `Segmented`. |
-| `StorageSettings` | bagian "Lokasi penyimpanan" di Pengaturan. **Satu lokasi** untuk semua data (foto dan video asli, thumbnail, Drive, cadangan): satu baris berisi jalur, pemakaian, sisa ruang drive, dan satu tombol Pindahkan yang membuka dialog isian jalur tujuan. Setelah selesai, baris abu-abu "Data lama masih ada di …" dengan tombol Hapus data lama dan dialog konfirmasi. Progres pemindahan tampil sebagai kartu di `ProcessPopup`. |
-| `PhotoTile` | thumbnail seukuran rasio aslinya (rata baris seperti Google Foto, `--radius-thumb`, jarak 3 px). Klik membuka penampil. Ctrl/Cmd+klik menambah atau mencabut satu pilihan, Shift+klik memilih rentang, dan selama ada yang terpilih klik biasa ikut memilih. Terpilih: cincin aksen 3 px. Overlay: `LiveBadge` kiri atas, durasi video kanan bawah. Saat kursor di atas: "…" kanan atas dan hati kiri bawah (ikon 16 px di lingkaran 24 px). Di layar sentuh ketuk membuka. | Klik kanan membuka `AssetMenu`, atau menu seluruh pilihan saat mode pilih. |
-| `LiveBadge` | pil gelap transparan `rgba(15,23,42,.62)`, ikon Live warna `--live`, teks "LIVE" 12 px tebal. Bisa diklik untuk mematikan putar otomatis. |
-| `SelectionBar` | pil panel di bawah tengah: "N dipilih" + Tambah ke album, Bagikan, Unduh, Hapus. |
-| `ViewControls` | di header, sebelum Upload. Skala waktu (Hari, Bulan, Tahun, Semua) sebagai `Segmented`, tampil ≥ 768 px. Filter jenis (Semua, Foto, Live, Video) lewat satu tombol ikon penyetel berwarna biru yang membuka menu `panel` berisi daftar bertanda centang, dengan titik biru di ikon kalau jenis bukan Semua. Di bawah 768 px menu itu juga memuat skala waktu. |
-| `MonthPicker` | tombol kalender (ikon biru) di header, paling kiri di antara kontrol Library, mengikuti iCloud Photos web. Membuka jendela `panel` dua kolom: **daftar tahun** di kiri (tahun aktif berlatar `--accent-soft`) dan di kanan judul tahun dengan **kisi bulan 3 kolom** berisi foto sampul (foto pertama bulan itu) dan nama bulan di pita gelap bawah. Hanya bulan yang punya foto yang ditampilkan dan dimuat, urut dari Januari. Memilih bulan menutup jendela dan menggulir grid ke sana. Sampul dimuat hanya saat jendela terbuka. |
-| `DateScrubber` | kapsul melayang ala iOS di tepi kanan, hanya ≥ 768 px. Kapsul 36 px (tepi, `shadow-float`) berisi tahun tebal dan titik bulan; muncul saat menggulir atau saat kursor di penggaris, memudar 300 ms setelah 2,5 detik. Penanda aktif (aksen biru, 3 px) selalu terlihat, melebar saat kapsul muncul, dengan kapsul bulan di sampingnya. Garis hover (warna teks, 2 px) mengikuti kursor dengan kapsul bulannya sendiri. Seret mulus tanpa berhenti per bulan; panah atas/bawah loncat per bulan. | Bilah bawaan browser disembunyikan. |
-| `PathPicker` | pengganti kolom ketik jalur: kotak abu-abu berisi jalur terpilih (atau "Belum ada yang dipilih") dan tombol sekunder berikon **Pilih folder…** / **Pilih file ZIP…** yang membuka jendela File Explorer asli di komputer Nimbus (Windows). Dipakai di impor folder/ZIP dan dialog pindah lokasi penyimpanan. Tombol aksi utama tetap nonaktif sampai ada pilihan. |
-| `ProcessPopup` | tumpukan kartu panel di **pojok kanan bawah** (lebar maks 20 rem) untuk semua proses yang berjalan: unggahan (dengan progres dan tombol tutup setelah selesai), pemrosesan file (dengan tombol Hentikan merah-lembut yang menghentikan paksa dan menandai filenya gagal), pengenalan wajah (progres), dan impor iCloud (tombol Lihat). Tidak terlihat kalau tidak ada proses. Di HP naik di atas toast. |
-| `PhotoViewer` | modal berwarna mengikuti tema (`bg-surface`, ikon aksen biru), meniru iCloud web: kiri bilah atas berisi kembali (<), layar penuh, penggeser zoom (− ○── +) dan tombol mode zoom; tengah berisi lokasi (tebal) dan baris kecil tanggal, jam, "n dari total"; kanan berisi info, bagikan, suka, unduh, hapus, dan "…". Tombol unduh langsung mengunduh versi paling kompatibel (JPEG atau MP4 H.264); pilihan lain (Live Photo ZIP, file asli, kompatibel) ada di "…" > Opsi unduhan lainnya. "…" dan klik kanan di mana pun di penampil (juga layar penuh) membuka `AssetMenu`. Panah berbentuk lingkaran 48 px. Video lama dihentikan dan sumbernya dilepas saat berpindah. Foto di tengah, deretan thumbnail sempit (28 px, yang dilihat 48 px dengan cincin aksen) di bawah dan selalu terpusat. Panah hanya muncul di 18% tepi kiri/kanan. Klik dua kali tidak memperbesar. Di luar mode zoom, scroll pindah foto (jeda 450 ms); dalam mode zoom, scroll memperbesar dan tahan klik kiri menggeser. Live Photo diputar saat kursor di fotonya, bukan di tanda LIVE. Layar penuh: bilah atas muncul saat kursor di atas. | Menu unduh memakai `panel`. |
-| `FileTable` | `<table>` asli: Nama, Diubah, Ukuran, Akses. Badge "Publik" warna `--share`. Baris terpilih latar `--accent` 8%. |
-| `DropZone` | garis putus-putus `--accent` 35%, teks "Tarik file atau folder ke sini untuk upload". |
-| `ImportWizard` | sheet panel, stepper 3 langkah (Sumber, Atur, Proses), 3 kartu sumber, kartu progres dengan statistik. |
-| `StorageMeter` | bar 6 px, segmen Foto (`--accent`) dan Drive (`--accent` 60%), label disk dan GB. |
-| `Toast` | panel, kiri bawah (desktop) atau atas bottom bar (HP). Proses berjalan memakai `ProcessPopup` di kanan bawah, bukan toast. Untuk hapus WAJIB ada tombol **Batalkan** selama 6 detik. |
+| `Panel` | the `panel` or `panel-dark` utility (section 6). |
+| `Sidebar` | the logo + PHOTOS / DRIVE / MORE groups, 40 px items. An active item: an `--accent` background at 14%, `--accent-text` text. The import progress shows as a percentage on the Import item. A disk meter at the bottom. |
+| `Toolbar` | the title + meta, the Upload button. The type and time scale are in the control row below it. |
+| `KindFilter` | the `Segmented` type control inside `ViewControls`. The choice is kept in `localStorage` and applies in every photo view. It stays visible even if the result is empty, so you can go back to All. |
+| `FilterChips` | an `--accent-soft` pill for the date (from Memories) or area (from Map) currently filtering the Library, with an X button. 36 px high (44 px on touch screens). |
+| `DriveSearch` | a pill input above the Drive table, filtering file names in the open folder (without changing page). It is emptied again when moving folders. |
+| `SettingsPage` | the Appearance (theme), Live Photo (autoplay), and Account (Sign out, a `danger` button) sections. Every choice uses `Segmented`. |
+| `StorageSettings` | the "Storage location" section in Settings. **One location** for all data (original photos and videos, thumbnails, Drive, backups): one row with the path, usage, the drive's free space, and one Move button that opens a dialog for entering the destination path. When done, a gray row "Old data is still at …" with a Delete old data button and a confirmation dialog. The move progress shows as a card in `ProcessPopup`. |
+| `PhotoTile` | a thumbnail the size of its original ratio (row-justified like Google Photos, `--radius-thumb`, a 3 px gap). A click opens the viewer. Ctrl/Cmd+click adds or removes one selection, Shift+click selects a range, and while anything is selected a plain click also selects. Selected: a 3 px accent ring. Overlay: `LiveBadge` top left, the video duration bottom right. With the pointer over it: "…" top right and a heart bottom left (a 16 px icon in a 24 px circle). On touch screens a tap opens. Right-click opens `AssetMenu`, or the menu for the whole selection in select mode. |
+| `LiveBadge` | a dark translucent pill `rgba(15,23,42,.62)`, the Live icon in `--live`, bold 12 px "LIVE" text. Clickable to turn autoplay off. |
+| `SelectionBar` | a panel pill at the bottom center: "N selected" + Add to album, Share, Download, Delete. |
+| `ViewControls` | in the header, before Upload. The time scale (Day, Month, Year, All) as `Segmented`, shown at ≥ 768 px. The type filter (All, Photos, Live, Video) through one blue tuning-icon button that opens a `panel` menu with a checkmark list, with a blue dot on the icon when the type isn't All. Below 768 px that menu also holds the time scale. |
+| `MonthPicker` | a calendar button (a blue icon) in the header, leftmost among the Library controls, following iCloud Photos web. It opens a two-column `panel` window: a **list of years** on the left (the active year on an `--accent-soft` background) and on the right the year's title with a **3-column month grid** holding cover photos (the month's first photo) and the month name in a dark ribbon at the bottom. Only months that have photos are shown and loaded, in order from January. Choosing a month closes the window and scrolls the grid there. Covers load only when the window is open. |
+| `DateScrubber` | an iOS-style floating capsule on the right edge, only at ≥ 768 px. A 36 px capsule (edge, `shadow-float`) holding a bold year and month dots; it appears while scrolling or when the pointer is on the ruler, fading 300 ms after 2.5 seconds. The active marker (blue accent, 3 px) is always visible, widening when the capsule appears, with a month capsule beside it. A hover line (text color, 2 px) follows the pointer with its own month capsule. Dragging is smooth without stopping at each month; the up/down arrows jump by month. The browser's default bar is hidden. |
+| `PathPicker` | a replacement for the path typing field: a gray box holding the chosen path (or "Nothing chosen yet") and a secondary button with the icon **Choose folder…** / **Choose ZIP file…** that opens the real File Explorer window on the Nimbus computer (Windows). Used in the folder/ZIP import and the move-storage-location dialog. The main action button stays disabled until something is chosen. |
+| `ProcessPopup` | a stack of panel cards in the **bottom-right corner** (max width 20 rem) for every running process: uploads (with progress and a close button once finished), file processing (with a soft-red Stop button that force-stops and marks the files failed), face recognition (progress), and iCloud import (a View button). Invisible when no process is running. On a phone it sits above toasts. |
+| `PhotoViewer` | a modal colored to follow the theme (`bg-surface`, blue accent icons), imitating iCloud web: on the left a top bar holding back (<), full screen, the zoom slider (− ○── +) and the zoom mode button; in the center the location (bold) and a small line with the date, time, and "n of total"; on the right info, share, like, download, delete, and "…". The download button directly downloads the most compatible version (JPEG or MP4 H.264); the other options (Live Photo ZIP, original file, compatible) are under "…" > More download options. "…" and a right-click anywhere in the viewer (full screen too) open `AssetMenu`. The arrows are 48 px circles. The old video is stopped and its source released when moving on. The photo in the middle, a row of narrow thumbnails (28 px, the one being viewed 48 px with an accent ring) at the bottom and always centered. The arrows only appear in the 18% of the left/right edge. Double-click doesn't zoom. Outside zoom mode, scrolling moves between photos (a 450 ms pause); in zoom mode, scrolling zooms and holding the left button pans. A Live Photo plays when the pointer is over the photo, not over the LIVE mark. Full screen: the top bar appears when the pointer is at the top. The download menu uses `panel`. |
+| `FileTable` | a real `<table>`: Name, Modified, Size, Access. A "Public" badge in `--share`. A selected row has an `--accent` background at 8%. |
+| `DropZone` | a dashed `--accent` line at 35%, the text "Drag files or a folder here to upload". |
+| `ImportWizard` | a panel sheet, a 3-step stepper (Source, Set up, Process), 3 source cards, a progress card with statistics. |
+| `StorageMeter` | a 6 px bar, with Photos (`--accent`) and Drive (`--accent` 60%) segments, and a disk and GB label. |
+| `Toast` | a panel, bottom left (desktop) or above the bottom bar (phone). A running process uses `ProcessPopup` at the bottom right, not a toast. For delete there MUST be an **Undo** button for 6 seconds. |
 
-### 10.3 Status kosong, muat, dan error
+### 10.3 Empty, loading, and error states
 
-- **Muat:** skeleton dengan bentuk yang sama dengan kontennya (kotak abu-abu `--surface-muted`). Spinner hanya di dalam tombol yang sedang memproses.
-- **Kosong:** ikon 48 px, satu kalimat penjelasan, satu tombol aksi. Contoh: "Belum ada foto. Impor dari iCloud atau upload dari laptop." + tombol **Impor**.
-- **Error:** jelaskan apa yang gagal dan apa yang bisa dilakukan. Contoh: "3 file gagal diimpor. Coba ulang?" + tombol **Coba ulang**. JANGAN menampilkan pesan error mentah dari server.
+- **Loading:** a skeleton with the same shape as its content (gray `--surface-muted` blocks). A spinner only inside a button that is processing.
+- **Empty:** a 48 px icon, one sentence of explanation, one action button. Example: "No photos yet. Import from iCloud or upload from your laptop." + an **Import** button.
+- **Error:** explain what failed and what can be done. Example: "3 files failed to import. Try again?" + a **Try again** button. DO NOT show a raw error message from the server.
 
 ---
 
-## 11. Pola UX
+## 11. UX patterns
 
-| Momen | Perilaku | Alasan |
+| Moment | Behavior | Reason |
 |---|---|---|
-| Lihat Live Photo | Desktop: hover 400 ms di thumbnail atau viewer, video main tanpa suara. HP: tekan lama. Badge LIVE bisa diklik untuk mematikan. | Sesuai kebiasaan di HP, tanpa autoplay yang bikin grid ramai. |
-| Jelajah library | Grid per hari, zoom Tahun / Bulan / Hari / Semua, scrubber tanggal. | Library puluhan ribu foto tetap mudah dinavigasi. |
-| Pilih banyak | Klik lingkaran di thumbnail, Shift+klik untuk rentang, drag-select di desktop. `SelectionBar` muncul. | Aksi massal tanpa mode khusus. |
-| Impor iCloud | Wizard 3 langkah. Bisa ditutup, impor jalan di background, progres tampil di sidebar, notifikasi saat selesai. | Impor ribuan file makan waktu lama. |
-| Berbagi | Link publik selalu warna `--share`, punya tanggal kedaluwarsa dan tombol cabut. Item yang dibagikan diberi ikon kecil di grid. | Mencegah berbagi tanpa sadar. |
-| Hapus | Masuk Sampah 30 hari + toast Batalkan. Hapus permanen hanya dari Sampah, dengan dialog konfirmasi. | Kenangan tidak boleh hilang karena salah klik. |
-| Pintasan keyboard | `/` cari, `U` upload, `F` favorit, `Delete` hapus, `←` `→` foto sebelumnya/berikutnya di viewer, `Esc` tutup. | Cepat untuk pengguna desktop. Pintasan hanya aktif saat fokus tidak di input. |
+| Viewing a Live Photo | Desktop: a 400 ms hover on the thumbnail or viewer, the video plays without sound. Phone: long press. The LIVE badge is clickable to turn it off. | Matches phone habits, without an autoplay that makes the grid busy. |
+| Browsing the library | A grid by day, Year / Month / Day / All zoom, a date scrubber. | A library of tens of thousands of photos stays easy to navigate. |
+| Selecting many | Click the circle on a thumbnail, Shift+click for a range, drag-select on desktop. `SelectionBar` appears. | Bulk actions without a special mode. |
+| iCloud import | A 3-step wizard. It can be closed, the import runs in the background, progress shows in the sidebar, and a notification when done. | Importing thousands of files takes a long time. |
+| Sharing | A public link is always the `--share` color, with an expiry date and a revoke button. A shared item gets a small icon in the grid. | Prevents sharing without noticing. |
+| Delete | Goes to the Trash for 30 days + an Undo toast. A permanent delete only from the Trash, with a confirmation dialog. | Memories must not be lost to a wrong click. |
+| Keyboard shortcuts | `/` search, `U` upload, `F` favorite, `Delete` delete, `←` `→` previous/next photo in the viewer, `Esc` close. | Fast for desktop users. Shortcuts are only active while focus isn't in an input. |
 
 ---
 
-## 12. Bahasa & teks (i18n)
+## 12. Language & text (i18n)
 
-- Bahasa utama **Indonesia** (`id`), lalu dikembangkan ke **Inggris** (`en`).
-- WAJIB: tidak ada teks UI yang ditulis langsung di komponen. Semua teks lewat `next-intl` dengan kunci bernama per area, misalnya `photos.toolbar.upload`, `import.step.source`.
-- WAJIB: jumlah memakai aturan plural ICU, misalnya `{count, plural, other {# foto}}`.
-- Tanggal dan angka lewat `Intl.DateTimeFormat` / `Intl.NumberFormat` dengan locale aktif. Zona waktu default `Asia/Jakarta`.
-- Desain WAJIB tahan teks 30% lebih panjang (bahasa Inggris dan bahasa lain bisa lebih panjang). JANGAN memberi lebar tetap pada tombol berlabel.
+- The only language is **English** (`en`). The Indonesian messages file was removed on 30 Dec 2026; a new language can be added as another file next to `en.json`.
+- MUST: no UI text is written directly in a component. All text goes through `next-intl` with named keys per area, for example `photos.toolbar.upload`, `import.step.source`.
+- MUST: counts use ICU plural rules, for example `{count, plural, one {# photo} other {# photos}}`.
+- Dates and numbers go through `Intl.DateTimeFormat` / `Intl.NumberFormat` with the active locale. The default time zone is `Asia/Jakarta`.
+- The design MUST tolerate text 30% longer (other languages can be longer). DO NOT give a labeled button a fixed width.
 
-**Gaya bahasa (id):**
-- Santai dan jelas, pakai "kamu". Contoh: "Kamu boleh menutup layar ini."
-- Label tombol berupa kata kerja: Upload, Impor, Bagikan, Hapus, Batalkan.
-- Istilah yang dipertahankan dalam bahasa Inggris: Live Photo, Upload, Library, Drive, Album.
-- Kalimat pendek, tanpa jargon teknis di UI (jangan tulis "ContentIdentifier" atau "icloudpd" di tempat utama; boleh di detail lanjutan).
+**Writing style (en):**
+- Casual and clear, addressing the reader as "you". Example: "You can close this screen."
+- A button label is a verb: Upload, Import, Share, Delete, Undo.
+- Terms kept as they are: Live Photo, Upload, Library, Drive, Album.
+- Short sentences, with no technical jargon in the UI (don't write "ContentIdentifier" or "icloudpd" in the main places; they may appear in advanced details).
 
 ---
 
-## 13. Aksesibilitas
+## 13. Accessibility
 
-- Kontras teks minimal **4.5:1** (3:1 untuk teks ≥ 24 px dan ikon penting), di semua tema dan di atas foto.
-- Semua kontrol memakai elemen asli: `<button>`, `<a href>`, `<input>` + `<label>`, `<table>`. JANGAN `onClick` di `<div>`.
-- Fokus keyboard WAJIB terlihat: cincin 2 px `--accent` dengan offset 2 px.
-- Thumbnail foto WAJIB punya teks alternatif (dari keterangan, tempat, atau tanggal), misalnya "Foto, 19 Des 2026, Ubud".
-- Warna bukan satu-satunya penanda: status publik juga pakai label "Publik", Live Photo pakai teks "LIVE".
-- Target sentuh minimal 44 × 44 px.
-- Hormati `prefers-reduced-motion` dan `prefers-reduced-transparency`.
+- Text contrast of at least **4.5:1** (3:1 for text ≥ 24 px and important icons), in every theme and over photos.
+- Every control uses a real element: `<button>`, `<a href>`, `<input>` + `<label>`, `<table>`. DO NOT put `onClick` on a `<div>`.
+- Keyboard focus MUST be visible: a 2 px `--accent` ring with a 2 px offset.
+- A photo thumbnail MUST have alternative text (from the caption, place, or date), for example "Photo, 19 Dec 2026, Ubud".
+- Color is not the only marker: the public status also uses a "Public" label, and a Live Photo uses the text "LIVE".
+- Touch targets of at least 44 × 44 px.
+- Respect `prefers-reduced-motion` and `prefers-reduced-transparency`.
 
 ---
 
 ## 14. Logo
 
-**Simbol terpilih: awan lensa** (konsep C). Satu siluet padat dari tiga lingkaran dan alas datar, dengan lubang lensa dan titik di tengah: foto dan cloud dalam satu tanda.
+**The chosen symbol: the lens cloud** (concept C). One solid silhouette made of three circles and a flat base, with a lens hole and a dot in the middle: a photo and a cloud in one mark.
 
-SVG master (satu warna, pakai `currentColor`):
+The master SVG (one color, using `currentColor`):
 
 ```svg
 <svg viewBox="11 -3 100 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Nimbus">
@@ -413,73 +412,74 @@ SVG master (satu warna, pakai `currentColor`):
 </svg>
 ```
 
-Catatan untuk developer: `id` mask WAJIB unik kalau logo muncul lebih dari sekali di satu halaman (pakai `useId()` di React).
+A note for developers: the mask `id` MUST be unique if the logo appears more than once on a page (use `useId()` in React).
 
-| Varian | Aturan |
+| Variant | Rule |
 |---|---|
-| Simbol di sidebar | selalu biru `--accent`, di tema terang maupun gelap. Teks "Nimbus" memakai `--text`: hitam di latar terang, putih di latar gelap. |
-| Ikon aplikasi (PWA) | Kotak sudut 22% dari sisi, gradasi biru `#7CC0FF → #2F7BF5 → #1D4ED8` (160°), simbol putih 66% lebar, kilau kaca di atas. Versi gelap: latar `#25324D → #0B1220`, simbol `#93C5FD`. |
-| Wordmark | Simbol + "Nimbus" Plus Jakarta Sans 700, spasi huruf −0.045em. Jarak simbol ke teks = diameter lubang lensa. |
-| Favicon 16 px | Pakai awan tanpa lubang lensa (lubang hilang di ukuran ini). Mulai 32 px pakai simbol lengkap. |
+| The symbol in the sidebar | always blue `--accent`, in both light and dark themes. The "Nimbus" text uses `--text`: black on a light background, white on a dark one. |
+| The app icon (PWA) | A square with corners at 22% of the side, a blue gradient `#7CC0FF → #2F7BF5 → #1D4ED8` (160°), a white symbol at 66% of the width, a glass shine on top. The dark version: a `#25324D → #0B1220` background, a `#93C5FD` symbol. |
+| Wordmark | The symbol + "Nimbus" in Plus Jakarta Sans 700, letter spacing −0.045em. The distance from the symbol to the text = the diameter of the lens hole. |
+| 16 px favicon | Use the cloud without the lens hole (the hole disappears at this size). From 32 px use the full symbol. |
 
-JANGAN: memberi garis tepi atau gradasi pada simbol satu warna, memutar atau menarik simbol, mengganti warna di luar palet, atau meletakkan simbol langsung di atas foto tanpa panel kaca.
+DO NOT: add an outline or gradient to the one-color symbol, rotate or stretch the symbol, change colors outside the palette, or place the symbol directly over a photo without a glass panel.
 
-Ruang aman di sekeliling logo minimal setinggi lubang lensa.
-
----
-
-## 15. Keputusan terbuka
-
-| Topik | Status sekarang | Kapan diputuskan |
-|---|---|---|
-| Warna aksen dan font final | Biru `#1A73E8` + Plus Jakarta Sans, bisa diganti di akhir development lewat `tokens.css` | Akhir development |
-| Tema | Ikut sistem, bisa dipilih manual di Pengaturan. Efek kaca sudah dihapus. | Selesai |
-| Bahasa Inggris | Struktur i18n siap sejak awal, terjemahan `en` ditambahkan setelah fitur inti stabil | Setelah MVP |
-| Lokasi file | Disimpan di file proyek, dipindah ke repo (`docs/design-system.md`) saat development mulai | Awal development |
+The safe space around the logo is at least the height of the lens hole.
 
 ---
 
-## 16. Riwayat perubahan
+## 15. Open decisions
 
-Dokumen ini WAJIB diperbarui setiap kali tampilan berubah atas permintaan pemilik. Tambahkan baris baru di atas.
-
-| Tanggal | Perubahan | Alasan |
+| Topic | Current status | When it's decided |
 |---|---|---|
-| 20 Des 2026 | Skeleton untuk data yang lambat dimuat: `Skeleton` (balok berdenyut), `Loading` (pembungkus `role=status` dengan teks untuk pembaca layar), `CardSkeleton`, `RowSkeleton`, `TileCardSkeleton`. Dipakai di Impor (kartu iCloud, riwayat, penyimpanan), Album, Orang, Link berbagi, File, Peta, dan pengaturan penyimpanan. Bentuknya meniru isi aslinya supaya halaman tidak melompat. | Permintaan pemilik. |
-| 20 Des 2026 | Penataan mengikuti referensi 21st.dev (dialog konfirmasi, menu klik kanan, kartu album). Dialog: lingkaran ikon lembut di depan judul (merah dengan segitiga peringatan untuk bahaya, biru dengan tanda tanya untuk konfirmasi biasa). Menu: pintasan papan ketik di kanan item, hanya yang benar-benar berlaku (Ctrl+A, Ctrl+D). Kartu album dan orang tanpa bingkai: sampul membulat bershadow tipis, nama dan jumlah di bawahnya, latar lembut saat disorot. Optimisasi: tile grid dibungkus `memo` dengan pengendali lewat ref, `PhotoViewer` dimuat malas setelah foto pertama dibuka. | Permintaan pemilik. |
-| 20 Des 2026 | Pemberitahuan memakai komponen Toast dari 21st.dev (Base UI `@base-ui/react/toast`): menumpuk dan menyusut ke belakang, melebar saat kursor di atasnya (timer berhenti), bisa digeser untuk menutup. Bentuknya tetap `ToastCard` Nimbus (nada biru, hijau, kuning, merah). Setiap toast punya bilah hitung mundur yang menyusut lalu toast hilang sendiri: sukses 4 dtk, info 6 dtk, peringatan dan gagal 7 dtk. Kartu "Gambar disalin"-seperti unggahan selesai ikut hilang otomatis. Kartu proses tidak punya batas waktu, dan kalau disembunyikan mengecil jadi bulatan supaya tetap bisa dipantau. Tumpukan pemberitahuan menempel di atas kartu proses. | Permintaan pemilik. |
-| 20 Des 2026 | Tile: tombol "…" saat kursor di atas diganti lingkaran centang untuk memilih (putih bergaris, latar hitam 30%, biru terisi saat terpilih dan selalu tampil). Hati memakai lingkaran hitam 30% tanpa bayangan, halus tapi masih terbaca. Menu klik kanan tetap ada. Penampil: ikon hapus merah, dan scroll di atas video memindahkan foto seperti di atas gambar. | Permintaan pemilik. |
-| 20 Des 2026 | Satu kartu `ToastCard` untuk semua pemberitahuan dan proses (unggah, pemrosesan, analisis wajah, impor, pemindahan penyimpanan), menumpuk di pojok kanan bawah. Nada: biru/putih biasa, hijau berhasil, kuning peringatan (token `--warning`), merah gagal atau bahaya. Teks panjang membungkus, ikon di kiri, tombol tutup di kanan, jeda saat kursor di atasnya. Kartu proses punya bilah progres dan bisa disembunyikan menjadi bulatan; tombol Batalkan/Hentikan berwarna merah dan meminta konfirmasi lewat modal. Tile Library memakai rasio asli tanpa potong dan tanpa zoom (`object-contain`), sudut `--radius-thumb` tetap saat terpilih. Ctrl/Cmd+D membatalkan pilihan. Ikon hapus album merah. Orang bisa dihapus (menu kartu dan halaman orang). Yang disembunyikan tidak muncul di Favorit, album, orang, dan potret wajah. | Permintaan pemilik. |
-| 20 Des 2026 | Penampil tidak lagi memilih foto saat ditutup dan video tidak diputar otomatis (tekan putar sendiri). Zoom lewat scroll tidak lagi meloncat (nilai gema dari penggeser diabaikan). Tile terpilih mengecil (skala 0,86, sudut membulat) selain cincin biru. Rasio tile dibatasi 0,7 sampai 1,7 agar tidak gepeng atau terlalu terpotong; thumbnail 720 px. Ganti nama: klik dua kali lalu ketik langsung di tempat, Enter menyimpan, baru muncul dialog konfirmasi (`AskDialog`). Tambah Pilih semua (Ctrl/Cmd+A dan menu pilihan). Penggaris gulir: garis bulan tipis dan garis tahun panjang di kolom kanan, angka tahun di kolom sendiri sehingga tidak tertutup jarum, kapsul bulan di luar kolom angka. | Permintaan pemilik. |
-| 20 Des 2026 | Grid Library rata baris menurut rasio asli foto (server mengirim `ratios` per hari, thumbnail kini 512 px sisi terpanjang tanpa dipotong); baris terakhir tiap kelompok setinggi sasaran. Klik membuka penampil, pilih lewat Ctrl/Shift. Aksi pilihan di header hanya muncul dalam mode pilih; klik kanan saat memilih membuka menu pilihan. Favorit pilihan jamak menjadi hapus favorit bila semuanya sudah favorit. Skala waktu, jenis, dan ukuran thumbnail jadi tiga bagian terpisah dalam satu jendela filter; pemilih bulan tetap di header. Menu klik kanan memakai lapisan penutup: halaman tidak bisa disentuh atau digulir sampai menu ditutup. Penghapusan biasa meminta konfirmasi (dihapus permanen setelah 30 hari). Yang disembunyikan tidak bisa difavoritkan, dibagikan, atau dimasukkan ke album (UI dan server); ikon Sembunyikan jadi mata tercoret. Penampil: panel info menjadi kolom di samping foto (panah tidak tertimpa), foto berbayangan di tema terang. Halaman kosong hanya ikon, judul, subjudul. Ganti nama lewat klik dua kali pada nama lalu dialog konfirmasi. | Permintaan pemilik. |
-| 20 Des 2026 | Aksi pilihan pindah ke header halaman (berbagi, favorit, unduh, hapus, "…"): abu-abu dan mati saat belum ada yang dipilih, biru saat ada; di Sampah jadi pulihkan dan hapus permanen. Bilah melayang bawah dihapus. Slider ukuran thumbnail (− ○── +) di header Library. `EmptyState` baru: kartu garis putus-putus dengan ikon di lingkaran biru muda, judul, petunjuk, aksi. Kartu album dan orang: border, bayangan `--float`, tombol hapus dan "…" saat hover, klik kanan membuka `PopupMenu` (lebar 208 px, item 36 px), ganti nama langsung di tempat (`InlineName`, pensil di samping nama) tanpa dialog. Halaman album dan orang punya tombol kembali di header. Peta mengisi layar tanpa gulir. "Arsip" menjadi "Tersembunyi" dan, bersama Sampah, meminta password (`PasswordGate`); hapus permanen meminta password. Semua `Modal` punya tombol tutup (X). Panel info mengikuti tema (bukan hitam). | Permintaan pemilik. |
-| 20 Des 2026 | Menu aksi bersama `AssetMenu` (Info, Favorit, Salin gambar, Unduh, Opsi unduhan lainnya, Buat link berbagi, Tambah ke album, Arsipkan, Hapus) untuk klik kanan, tombol "…" di grid, dan penampil. Grid: klik memilih, Ctrl/Shift+klik, klik dua kali membuka, kotak centang dihapus. Tanda LIVE dan progresnya jadi biru (`--color-live: #4da3ff`). `DateScrubber` jadi kapsul melayang. | Permintaan pemilik, mengacu menu klik kanan iCloud. |
-| 20 Des 2026 | `PhotoViewer` ditata ulang mengikuti tangkapan iCloud web dengan warna tema, ditambah menu unduh lanjutan, scroll pindah foto, tanpa zoom klik dua kali, dan Live Photo diputar saat kursor di foto. `DateScrubber`: garis aktif selalu tampil, gaya rel dan tanda diperbarui. | Permintaan pemilik. |
-| 20 Des 2026 | `PhotoViewer` jadi modal dengan deretan thumbnail, mode layar penuh, mode zoom, keterangan lokasi dan tanggal. `PhotoTile` mendapat tombol suka dan pratinjau video saat hover. | Permintaan pemilik, mengacu iCloud web. |
-| 20 Des 2026 | `DateScrubber` kembali ke gaya penggaris (bukan tiruan Google Foto), tapi dengan dua garis: aktif (biru) dan hover (gelap). Logo diekspor ke `docs/logo` dan dipasang di README. | Permintaan pemilik. |
-| 20 Des 2026 | `DateScrubber` dibuat mirip Google Foto sampai ukuran piksel: titik bulan, pil tahun, garis biru dan label pendek di atasnya. Teks tidak ikut terblok saat diseret. | Permintaan pemilik: mirip 100%. |
-| 20 Des 2026 | `DateScrubber` jadi penggaris ala Google Foto dan menggulir mulus mengikuti kursor (tidak lagi lompat per bulan). Daerah sentuh diperlebar. | Permintaan pemilik. |
-| 20 Des 2026 | `MonthPicker`: bulan kosong dihilangkan, dan jendelanya bisa ditutup (`display` pada elemen popover menimpa `display:none` bawaan browser, jadi pakai `[&:popover-open]:flex`). Galeri menyegarkan diri tiap jumlah file yang diproses berubah. | Jendela tidak bisa ditutup, dan hasil impor lambat muncul. |
-| 20 Des 2026 | Loncat bulan: tombol kalender `MonthPicker` di header dengan tahun di kiri dan kisi bulan bersampul di kanan, seperti iCloud Photos web. Bilah gulir tipis tetap ada sebagai penunjuk posisi. | Permintaan pemilik, setelah toolbar iCloud Photos web diamati. |
-| 20 Des 2026 | `DateScrubber` disederhanakan menjadi bilah gulir tipis ala iCloud Photos: tanpa label tahun dan titik, penanda sepanjang bagian terlihat, kapsul bulan saat disorot. | Permintaan pemilik, setelah iCloud Photos diamati di browser. |
-| 20 Des 2026 | Jalur folder/ZIP tidak lagi diketik: `PathPicker` membuka File Explorer. | Permintaan pemilik. |
-| 20 Des 2026 | Meter penyimpanan (sidebar dan halaman Impor) menulis "Sisa X dari Y di drive E:\\" dan menghitungnya dari drive lokasi penyimpanan yang aktif. | Setelah data dipindah, angkanya masih dari DATA_DIR. |
-| 20 Des 2026 | Kartu "Memproses N file" di `ProcessPopup` diberi tombol Hentikan. | File yang tersangkut tidak bisa dihentikan dan memblokir pemindahan penyimpanan. |
-| 20 Des 2026 | Fitur lokasi penyimpanan di Pengaturan (`StorageSettings`), satu lokasi untuk semua data, dan kartu progres pemindahan di `ProcessPopup`. | Permintaan pemilik. |
-| 20 Des 2026 | `DateScrubber`: kapsul bulan dan tahun mengikuti kursor saat disorot, dan tetap mengikuti saat diseret. | Permintaan pemilik. |
-| 20 Des 2026 | `DateScrubber` disesuaikan dengan Google Foto yang diamati langsung: tanpa panel, label tahun saja dengan titik bulan, posisi berupa garis pendek, kapsul tanggal di kiri. Grid diberi ruang kanan. | Permintaan pemilik: semirip mungkin. |
-| 20 Des 2026 | Bilah gulir bawaan disembunyikan. `DateScrubber` jadi garis waktu dengan label tahun di kanan dan penanda posisi serta label bulan di kiri. | Permintaan pemilik: loncat bulan seperti Google Foto. |
-| 20 Des 2026 | Header Library dirapikan: skala waktu jadi segmen, jenis jadi satu tombol filter bermenu. Loncat bulan pindah ke bilah di tepi kanan (gaya Google Foto) dan dropdown `Dropdown`/`OptionMenu` dihapus. | Tiga dropdown sejenis terasa ramai. Tiap kontrol memakai bentuk yang sesuai tugasnya: mode, filter, navigasi. |
-| 20 Des 2026 | Jenis dan skala waktu berubah dari `Segmented` menjadi dropdown (`Dropdown`, `OptionMenu`), seragam dengan dropdown bulan. Batas tampil inline turun dari 1280 ke 1024 px karena tiga dropdown lebih ringkas. | Permintaan pemilik. |
-| 20 Des 2026 | Jenis, skala waktu, dan pemilih bulan digabung di header (`ViewControls`), tidak lagi toolbar dan tombol terpisah. Di bawah 1280 px menjadi satu ikon yang membuka jendela pilihan. Ruang di atas grid kembali 92 px. | Permintaan pemilik: satu navbar atas, ringkas di layar sempit. |
-| 20 Des 2026 | Filter jenis dan skala waktu menjadi toolbar mengambang di bawah header. Garis waktu di kanan diganti tombol bulan mengambang yang membuka pemilih tahun dan bulan, lalu menggulir ke pilihan. Ruang di atas grid jadi 156 px (`pt-39`). | Permintaan pemilik: semua kontrol mengambang seperti navbar. |
-| 20 Des 2026 | `DateScrubber` didesain ulang sebagai panel dengan tahun akordeon. Proses yang berjalan (unggahan, pemrosesan, pengenalan wajah, impor) pindah ke `ProcessPopup` di pojok kanan bawah. | Permintaan pemilik. |
-| 20 Des 2026 | Latar item aktif (`--accent-soft`) diganti dari biru muda ke abu-abu netral: `#E8EAED` di tema terang, `#37393C` di tema gelap. Teks dan ikon aktif tetap biru. | Permintaan pemilik: latar item aktif jangan biru. |
-| 20 Des 2026 | Efek kaca dihapus total: `glass` dan `glass-dark` diganti `panel` dan `panel-dark` (solid, tanpa blur), pengaturan Efek kaca dicabut. Logo Nimbus di sidebar selalu biru, teksnya mengikuti tema (hitam di terang, putih di gelap). Pencarian isi foto berbasis AI dihapus dari server (model SigLIP, tabel `asset_embeddings`), pengenalan wajah tetap. | Permintaan pemilik: lebih suka tampilan saat efek kaca dimatikan, logo dan teks sesuai tema. |
-| 20 Des 2026 | Searchbar dan pencarian isi foto (AI) dicabut dari Library. Library mendapat filter jenis (Semua, Foto, Live, Video) yang berdampingan dengan skala waktu (Hari, Bulan, Tahun, Semua) dalam satu baris kontrol di atas grid. Searchbar sekarang hanya ada di Drive dan menyaring nama file di folder yang sedang dibuka. | Permintaan pemilik: cari hanya untuk file, foto disaring berdasarkan jenis. |
-| 20 Des 2026 | Pencarian dan filter bekerja di halaman Library tanpa pindah halaman: mengetik langsung menyaring grid (jeda 350 ms), URL hanya berganti query. Halaman `/search` dihapus. Filter lanjutan menjadi `FilterPanel` kaca (Jenis, Kamera, Tanggal, Isi foto, Area peta) yang menerapkan perubahan seketika. Filter aktif tampil sebagai `FilterChips` yang bisa dilepas satu per satu, dan tombol filter menampilkan jumlah filter aktif. Kenangan menyaring Library, bukan membuka halaman lain. | Permintaan pemilik: jangan berpindah halaman saat mencari, rapikan filter lanjutan. |
-| 20 Des 2026 | Pencarian pindah jadi `SearchBar` pil di header Library (di HP, satu baris di atas grid) dengan tombol Filter lanjutan ke `/search`. Item "Cari" dihapus dari sidebar. Pintasan `/` memfokuskan kolom itu. Halaman Pengaturan dibuat (tema, efek kaca, putar otomatis Live Photo, Keluar merah). Label skala waktu Hari / Bulan / Tahun / Semua diperbaiki. | Permintaan pemilik. Sebelumnya teks `photos.zooms.*` dan `nav.settings` tampil mentah dan Pengaturan tidak punya halaman. |
-| 20 Des 2026 | Ikon dan tombol kembali biru semua. Warna per aksi dicabut kecuali hijau (terima) dan merah (hapus). `data-tone` per ruang dihapus, `--accent` selalu biru. | Permintaan pemilik: warna-warni terlalu ramai, kembali ke biru seperti awal. |
-| 20 Des 2026 | Palet diganti ke gaya Google Foto dan iCloud Photos: latar `#F8FAFD`, abu netral, aksen `#1A73E8`, mode gelap abu arang `#131314`. Tombol dan item sidebar menjadi pil. Liquid glass dipertahankan, blur 30 px dan saturasi 190%. | Permintaan pemilik: mirip iCloud dan Google Foto, tetap liquid glass. |
-| 20 Des 2026 | (Digantikan baris di atas) Warna tombol per aksi: Bagikan ungu, Album amber, Favorit merah muda. | Permintaan pemilik saat itu: tidak hanya biru dan putih. |
-| 20 Des 2026 | Mode gelap memakai isian warna yang sama dengan mode terang, teks putih, tanpa pastel terang. | Pastel terang di mode gelap terasa aneh. |
+| The final accent color and font | Blue `#1A73E8` + Plus Jakarta Sans, can be swapped at the end of development through `tokens.css` | End of development |
+| Theme | Follows the system, can be chosen manually in Settings. The glass effect has been removed. | Done |
+| Language | English only. The i18n structure is in place, so another language only needs another messages file. | Done |
+| File location | Kept as a project file, moved into the repo (`docs/design-system.md`) when development starts | Start of development |
+
+---
+
+## 16. Change log
+
+This document MUST be updated every time the look changes at the owner's request. Add the new row at the top.
+
+| Date | Change | Reason |
+|---|---|---|
+| 30 Dec 2026 | The whole project was switched from Indonesian to English: UI text (`messages/en.json` replaces `id.json`, the locale is `en`), server error messages, the shared-link pages, the CLI, code comments, tests, and docs. The watch folder `inbox/otomatis` is now `inbox/watch` (an existing old folder is moved over once, so files left in it aren't lost), and the docs screenshots have English file names. The time zone stays `Asia/Jakarta`. | Owner's request. |
+| 20 Dec 2026 | Skeletons for data that is slow to load: `Skeleton` (a pulsing block), `Loading` (a `role=status` wrapper with text for screen readers), `CardSkeleton`, `RowSkeleton`, `TileCardSkeleton`. Used in Import (the iCloud card, history, storage), Album, People, Share links, Files, Map, and the storage settings. Their shape imitates the real contents so the page doesn't jump. | Owner's request. |
+| 20 Dec 2026 | The layout follows the 21st.dev references (confirmation dialog, right-click menu, album card). Dialog: a soft icon circle before the title (red with a warning triangle for danger, blue with a question mark for ordinary confirmation). Menu: keyboard shortcuts on the right of an item, only the ones that really apply (Ctrl+A, Ctrl+D). Album and person cards without a frame: a rounded cover with a light shadow, the name and count below, a soft background when highlighted. Optimization: grid tiles are wrapped in `memo` with handlers passed through a ref, and `PhotoViewer` is lazy-loaded after the first photo is opened. | Owner's request. |
+| 20 Dec 2026 | Notifications use the Toast component from 21st.dev (Base UI `@base-ui/react/toast`): they stack and shrink toward the back, widen when the pointer is over them (the timer pauses), and can be swiped to close. The shape stays Nimbus's `ToastCard` (tones blue, green, yellow, red). Every toast has a countdown bar that shrinks, then the toast disappears by itself: success 4 s, info 6 s, warning and failure 7 s. A finished upload card, like "Image copied", also disappears automatically. A process card has no time limit, and when hidden it shrinks into a bubble so it can still be followed. The notification stack sits on top of the process card. | Owner's request. |
+| 20 Dec 2026 | Tile: the "…" button on hover was replaced with a check circle for selecting (white outlined, a 30% black background, filled blue when selected and always shown). The heart uses a 30% black circle without a shadow, subtle but still readable. The right-click menu stays. Viewer: a red delete icon, and scrolling over a video moves the photo like over an image. | Owner's request. |
+| 20 Dec 2026 | One `ToastCard` for all notifications and processes (upload, processing, face analysis, import, storage move), stacked in the bottom-right corner. Tones: blue/white for ordinary, green for success, yellow for warning (the `--warning` token), red for failure or danger. Long text wraps, the icon is on the left, the close button on the right, and it pauses while the pointer is over it. A process card has a progress bar and can be hidden into a bubble; the Cancel/Stop buttons are red and ask for confirmation through a modal. Library tiles use the original ratio with no cropping and no zoom (`object-contain`), and the `--radius-thumb` corner stays fixed when selected. Ctrl/Cmd+D clears the selection. The album delete icon is red. A person can be deleted (the card menu and the person page). Hidden items don't appear in Favorites, albums, people, and face portraits. | Owner's request. |
+| 20 Dec 2026 | The viewer no longer selects a photo when it closes and a video isn't autoplayed (press play yourself). Zoom by scrolling no longer jumps (the echoed value from the slider is ignored). A selected tile shrinks (scale 0.86, rounded corners) besides the blue ring. The tile ratio is limited to 0.7 to 1.7 so it isn't squashed or cropped too much; thumbnails are 720 px. Renaming: double-click and then type in place, Enter saves, and only then a confirmation dialog (`AskDialog`) appears. Added Select all (Ctrl/Cmd+A and the selection menu). The scroll ruler: thin month lines and long year lines in the right column, the year number in its own column so the needle doesn't cover it, the month capsule outside the number column. | Owner's request. |
+| 20 Dec 2026 | The Library grid is row-justified by the photos' original ratios (the server sends `ratios` per day, thumbnails are now 512 px on the longest side without cropping); the last row of each group is as tall as the target. A click opens the viewer, and selecting is through Ctrl/Shift. The selection actions in the header only appear in select mode; a right-click while selecting opens the selection menu. Favoriting several becomes un-favoriting when all of them are already favorites. The time scale, type, and thumbnail size became three separate parts in one filter window; the month picker stays in the header. The right-click menu uses a covering layer: the page can't be touched or scrolled until the menu is closed. A regular delete asks for confirmation (permanently deleted after 30 days). Hidden items can't be favorited, shared, or added to an album (UI and server); the Hide icon became a crossed-out eye. Viewer: the info panel became a column beside the photo (the arrows aren't covered), and the photo has a shadow in the light theme. Empty pages are only an icon, title, and subtitle. Renaming through a double-click on the name and then a confirmation dialog. | Owner's request. |
+| 20 Dec 2026 | The selection actions moved to the page header (share, favorite, download, delete, "…"): gray and off while nothing is selected, blue when something is; in the Trash they become restore and permanent delete. The floating bottom bar was removed. A thumbnail size slider (− ○── +) in the Library header. A new `EmptyState`: a dashed card with an icon in a light-blue circle, a title, a hint, and an action. Album and person cards: a border, a `--float` shadow, delete and "…" buttons on hover, a right-click opens `PopupMenu` (208 px wide, 36 px items), renaming in place (`InlineName`, a pencil beside the name) without a dialog. The album and person pages have a back button in the header. The map fills the screen without scrolling. "Archive" became "Hidden" and, together with the Trash, asks for the password (`PasswordGate`); permanent delete asks for the password. Every `Modal` has a close button (X). The info panel follows the theme (not black). | Owner's request. |
+| 20 Dec 2026 | The shared action menu `AssetMenu` (Info, Favorite, Copy image, Download, More download options, Create share link, Add to album, Archive, Delete) for right-click, the "…" button in the grid, and the viewer. Grid: click selects, Ctrl/Shift+click, double-click opens, the checkbox was removed. The LIVE mark and its progress became blue (`--color-live: #4da3ff`). `DateScrubber` became a floating capsule. | Owner's request, referring to the iCloud right-click menu. |
+| 20 Dec 2026 | `PhotoViewer` was redone to follow the iCloud web capture with the theme colors, plus an advanced download menu, scrolling to move between photos, no zoom on double-click, and a Live Photo that plays when the pointer is over the photo. `DateScrubber`: the active line is always shown, the rail and mark style were updated. | Owner's request. |
+| 20 Dec 2026 | `PhotoViewer` became a modal with a row of thumbnails, a full-screen mode, a zoom mode, and a location and date caption. `PhotoTile` got a like button and a video preview on hover. | Owner's request, referring to iCloud web. |
+| 20 Dec 2026 | `DateScrubber` went back to the ruler style (not a Google Photos imitation), but with two lines: active (blue) and hover (dark). The logo was exported to `docs/logo` and put in the README. | Owner's request. |
+| 20 Dec 2026 | `DateScrubber` was made like Google Photos down to the pixel: month dots, a year pill, a blue line and a short label above it. Text no longer gets selected while dragging. | Owner's request: 100% similar. |
+| 20 Dec 2026 | `DateScrubber` became a Google Photos-style ruler and scrolls smoothly following the pointer (no longer jumping per month). The touch area was widened. | Owner's request. |
+| 20 Dec 2026 | `MonthPicker`: empty months were removed, and its window can be closed (`display` on a popover element overrides the browser's default `display:none`, so `[&:popover-open]:flex` is used). The gallery refreshes itself whenever the number of processed files changes. | The window couldn't be closed, and slow imports took long to appear. |
+| 20 Dec 2026 | Jump to month: a `MonthPicker` calendar button in the header with the years on the left and a month grid with covers on the right, like iCloud Photos web. The thin scroll bar stays as a position indicator. | Owner's request, after observing the iCloud Photos web toolbar. |
+| 20 Dec 2026 | `DateScrubber` was simplified into a thin scroll bar like iCloud Photos: no year labels and dots, a marker the length of the visible part, a month capsule when highlighted. | Owner's request, after observing iCloud Photos in the browser. |
+| 20 Dec 2026 | The folder/ZIP path is no longer typed: `PathPicker` opens File Explorer. | Owner's request. |
+| 20 Dec 2026 | The storage meter (sidebar and the Import page) writes "X free of Y on drive E:\\" and counts it from the drive of the active storage location. | After the data was moved, the numbers still came from DATA_DIR. |
+| 20 Dec 2026 | The "Processing N files" card in `ProcessPopup` got a Stop button. | Stuck files couldn't be stopped and blocked the storage move. |
+| 20 Dec 2026 | The storage location feature in Settings (`StorageSettings`), one location for all data, and the move progress card in `ProcessPopup`. | Owner's request. |
+| 20 Dec 2026 | `DateScrubber`: the month and year capsule follows the pointer when highlighted, and keeps following while dragged. | Owner's request. |
+| 20 Dec 2026 | `DateScrubber` was adjusted to Google Photos as observed directly: no panel, only the year label with month dots, the position as a short line, the date capsule on the left. The grid got space on the right. | Owner's request: as similar as possible. |
+| 20 Dec 2026 | The default scroll bar was hidden. `DateScrubber` became a timeline with the year label on the right and a position marker and month label on the left. | Owner's request: jump to month like Google Photos. |
+| 20 Dec 2026 | The Library header was tidied: the time scale became a segmented control, the type became one filter button with a menu. Jump to month moved to a bar on the right edge (Google Photos style) and the `Dropdown`/`OptionMenu` dropdowns were removed. | Three similar dropdowns felt busy. Each control uses the shape that fits its job: mode, filter, navigation. |
+| 20 Dec 2026 | Type and time scale changed from `Segmented` into dropdowns (`Dropdown`, `OptionMenu`), uniform with the month dropdown. The inline display limit dropped from 1280 to 1024 px because three dropdowns are more compact. | Owner's request. |
+| 20 Dec 2026 | The type, time scale, and month picker were merged in the header (`ViewControls`), no longer a separate toolbar and button. Below 1280 px it becomes one icon that opens a choice window. The space above the grid went back to 92 px. | Owner's request: one top navbar, compact on narrow screens. |
+| 20 Dec 2026 | The type filter and time scale became a floating toolbar below the header. The timeline on the right was replaced with a floating month button that opens a year and month picker, then scrolls to the choice. The space above the grid became 156 px (`pt-39`). | Owner's request: all controls floating like the navbar. |
+| 20 Dec 2026 | `DateScrubber` was redesigned as a panel with an accordion of years. Running processes (uploads, processing, face recognition, import) moved to `ProcessPopup` in the bottom-right corner. | Owner's request. |
+| 20 Dec 2026 | The active item background (`--accent-soft`) changed from light blue to neutral gray: `#E8EAED` in the light theme, `#37393C` in the dark theme. Active text and icons stay blue. | Owner's request: the active item background shouldn't be blue. |
+| 20 Dec 2026 | The glass effect was removed entirely: `glass` and `glass-dark` were replaced by `panel` and `panel-dark` (solid, no blur), and the Glass effect setting was withdrawn. The Nimbus logo in the sidebar is always blue, its text follows the theme (black in light, white in dark). AI photo-content search was removed from the server (the SigLIP model, the `asset_embeddings` table), face recognition stays. | Owner's request: prefers the look with the glass effect off, the logo and text matching the theme. |
+| 20 Dec 2026 | The search bar and photo-content search (AI) were withdrawn from the Library. The Library got a type filter (All, Photos, Live, Video) beside the time scale (Day, Month, Year, All) in one control row above the grid. The search bar now only exists in Drive and filters file names in the open folder. | Owner's request: search only for files, photos are filtered by type. |
+| 20 Dec 2026 | Search and filters work on the Library page without changing page: typing filters the grid directly (a 350 ms pause), and the URL only changes its query. The `/search` page was removed. The advanced filters became a glass `FilterPanel` (Type, Camera, Date, Photo content, Map area) that applies changes instantly. Active filters show as `FilterChips` that can be released one by one, and the filter button shows the number of active filters. Memories filter the Library instead of opening another page. | Owner's request: don't switch pages while searching, tidy the advanced filters. |
+| 20 Dec 2026 | Search moved into a pill `SearchBar` in the Library header (on a phone, one row above the grid) with an advanced Filter button to `/search`. The "Search" item was removed from the sidebar. The `/` shortcut focuses that field. The Settings page was made (theme, glass effect, Live Photo autoplay, a red Sign out). The Day / Month / Year / All time scale labels were fixed. | Owner's request. Before, the `photos.zooms.*` and `nav.settings` text showed raw and Settings had no page. |
+| 20 Dec 2026 | All icons and the back button became blue. The color per action was withdrawn except green (accept) and red (delete). The per-space `data-tone` was removed, `--accent` is always blue. | Owner's request: too colorful, back to blue like at the start. |
+| 20 Dec 2026 | The palette was changed to the Google Photos and iCloud Photos style: a `#F8FAFD` background, neutral gray, a `#1A73E8` accent, a dark mode charcoal `#131314`. Buttons and sidebar items became pills. Liquid glass was kept, with a 30 px blur and 190% saturation. | Owner's request: similar to iCloud and Google Photos, still liquid glass. |
+| 20 Dec 2026 | (Superseded by the row above) The button color per action: Share purple, Album amber, Favorites pink. | The owner's request at the time: not only blue and white. |
+| 20 Dec 2026 | Dark mode uses the same color fills as light mode, white text, no light pastels. | Light pastels in dark mode felt odd. |

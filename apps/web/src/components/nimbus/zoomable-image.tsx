@@ -20,9 +20,9 @@ type Props = {
   placeholder: string;
   alt: string;
   liveVideoId: string | null;
-  /** Mode zoom: scroll memperbesar dan memperkecil, tahan klik kiri untuk menggeser. */
+  /** Zoom mode: scrolling zooms in and out, hold the left button to pan. */
   zoomMode: boolean;
-  /** Tingkat zoom dari penggeser di bilah atas, dan pelaporan balik saat zoom berubah dari scroll atau cubit. */
+  /** The zoom level from the slider in the top bar, and reporting back when the zoom changes from scrolling or pinching. */
   zoom: number;
   onZoom: (scale: number) => void;
   onPrevious: () => void;
@@ -30,13 +30,13 @@ type Props = {
 };
 
 /**
- * Foto di penampil: dalam mode zoom, scroll memperbesar dan menahan klik kiri menggeser. Di luar mode zoom, scroll
- * pindah ke foto sebelumnya atau berikutnya. Cubit memperbesar di layar sentuh, dan geser pindah foto.
- * Live Photo diputar dengan menahan foto, atau lewat tanda LIVE.
+ * The photo in the viewer: in zoom mode, scrolling zooms and holding the left button pans. Outside zoom mode, scrolling
+ * moves to the previous or next photo. Pinching zooms on a touch screen, and swiping switches photos.
+ * A Live Photo plays by holding the photo, or through the LIVE badge.
  */
 export function ZoomableImage({ src, placeholder, alt, liveVideoId, zoomMode, zoom, onZoom, onPrevious, onNext }: Props) {
   const t = useTranslations("live");
-  // Live Photo diputar saat kursor ada di fotonya (bukan di tanda LIVE), atau saat foto ditahan di layar sentuh.
+  // A Live Photo plays when the pointer is over the photo (not over the LIVE badge), or when the photo is held on a touch screen.
   const live = useLivePress(liveVideoId !== null, { hover: true });
   const [progress, setProgress] = useState(0);
   const area = useRef<HTMLDivElement>(null);
@@ -53,7 +53,7 @@ export function ZoomableImage({ src, placeholder, alt, liveVideoId, zoomMode, zo
     return { scale, x: Math.min(maxX, Math.max(-maxX, next.x)), y: Math.min(maxY, Math.max(-maxY, next.y)) };
   }
 
-  /** Zoom dengan titik di bawah kursor tetap di tempatnya. */
+  /** Zoom with the point under the pointer staying in place. */
   function zoomAt(point: Point, factor: number) {
     const box = area.current?.getBoundingClientRect();
     if (!box) return;
@@ -66,13 +66,13 @@ export function ZoomableImage({ src, placeholder, alt, liveVideoId, zoomMode, zo
     });
   }
 
-  // React memasang listener wheel sebagai pasif, jadi preventDefault perlu listener sendiri.
+  // React attaches wheel listeners as passive, so preventDefault needs its own listener.
   const onWheel = useRef<(event: WheelEvent) => void>(undefined);
   const lastWheel = useRef(0);
   onWheel.current = (event) => {
     event.preventDefault();
     if (!zoomMode && view.scale === 1) {
-      // Satu putaran scroll satu foto. Jeda ini menahan sisa gerakan trackpad yang masih mengalir.
+      // One scroll gesture moves one photo. The pause absorbs the tail of a trackpad gesture that is still flowing.
       const now = Date.now();
       if (Math.abs(event.deltaY) < 4 || now - lastWheel.current < WHEEL_COOLDOWN) return;
       lastWheel.current = now;
@@ -85,10 +85,10 @@ export function ZoomableImage({ src, placeholder, alt, liveVideoId, zoomMode, zo
   useEffect(() => {
     if (!zoomMode) setView(RESET);
   }, [zoomMode]);
-  // Penggeser di bilah atas menentukan zoom, dan sebaliknya zoom dari scroll dilaporkan ke penggeser.
+  // The slider in the top bar sets the zoom, and conversely the zoom from scrolling is reported back to the slider.
   const reported = useRef(1);
   useEffect(() => {
-    // Nilai yang baru kita laporkan sendiri kembali lewat penggeser: abaikan, kalau tidak scroll cepat meloncat ke nilai lama.
+    // A value we just reported ourselves comes back through the slider: ignore it, otherwise a fast scroll jumps back to the old value.
     if (Math.abs(reported.current - zoom) < 0.01) return;
     setView((current) =>
       Math.abs(current.scale - zoom) < 0.01

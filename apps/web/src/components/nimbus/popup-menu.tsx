@@ -4,22 +4,22 @@ import type { LucideIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 export type Point = { x: number; y: number };
-export type MenuItem = { label: string; icon?: LucideIcon; danger?: boolean; /** Pintasan papan ketik yang benar-benar berlaku, ditampilkan di kanan. */ shortcut?: string; onClick: () => void };
+export type MenuItem = { label: string; icon?: LucideIcon; danger?: boolean; /** The keyboard shortcut that actually applies, shown on the right. */ shortcut?: string; onClick: () => void };
 
 type Props = {
-  /** Letak menu di layar: kursor untuk klik kanan, atau sudut tombol "…". */
+  /** Where the menu sits on screen: the pointer for a right-click, or the corner of the "…" button. */
   point: Point;
   groups: MenuItem[][];
-  /** Dipanggil saat menu tertutup sendiri: Esc atau klik di luar. Pemilihan item menutup lewat `onClick` masing-masing. */
+  /** Called when the menu closes by itself: Esc or a click outside. Choosing an item closes it through that item's own `onClick`. */
   onDismiss: () => void;
 };
 
-/** Daftar aksi kecil di titik tertentu. Dipakai bersama oleh klik kanan dan tombol "…". */
+/** A small list of actions at a given point. Shared by right-click and the "…" button. */
 export function PopupMenu({ point, groups, onDismiss }: Props) {
   const element = useRef<HTMLDivElement>(null);
   const backdrop = useRef<HTMLDivElement>(null);
 
-  // Selama menu terbuka hanya menu yang bisa disentuh: klik di luar menutupnya, dan halaman tidak ikut tergulir.
+  // While the menu is open only the menu can be touched: a click outside closes it, and the page doesn't scroll.
   useEffect(() => {
     const layer = backdrop.current;
     if (!layer) return;
@@ -43,10 +43,10 @@ export function PopupMenu({ point, groups, onDismiss }: Props) {
   useEffect(() => {
     const menu = element.current;
     if (!menu) return;
-    // Lapisan penutup tampil lebih dulu supaya ada di bawah menu.
+    // The covering layer is drawn first so it sits below the menu.
     backdrop.current?.showPopover();
     menu.showPopover();
-    // Geser supaya menu tidak keluar dari layar.
+    // Shift it so the menu doesn't leave the screen.
     const box = menu.getBoundingClientRect();
     menu.style.left = `${Math.max(8, Math.min(point.x, innerWidth - box.width - 8))}px`;
     menu.style.top = `${Math.max(8, Math.min(point.y, innerHeight - box.height - 8))}px`;

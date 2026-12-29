@@ -33,9 +33,9 @@ function decodeFileName(header: string | undefined): string {
   try {
     if (header) return decodeURIComponent(header);
   } catch {
-    // Ditangani oleh error di bawah.
+    // Handled by the error below.
   }
-  throw new BadRequestException("Nama file tidak valid");
+  throw new BadRequestException("Invalid file name");
 }
 
 @Controller()
@@ -52,7 +52,7 @@ export class AssetsController {
     return this.assets.month(user.id, month, parseFilter(query));
   }
 
-  /** Isi file dikirim langsung sebagai body, tanpa multipart. */
+  /** The file contents are sent directly as the body, without multipart. */
   @Post("assets")
   upload(
     @CurrentUser() user: User,
@@ -60,7 +60,7 @@ export class AssetsController {
     @Headers("x-file-name") fileName?: string,
     @Headers("x-last-modified") lastModified?: string,
   ) {
-    if (!request.is("application/octet-stream")) throw new BadRequestException("Format upload tidak valid");
+    if (!request.is("application/octet-stream")) throw new BadRequestException("Invalid upload format");
     const modified = new Date(Number(lastModified));
     const valid = lastModified && !Number.isNaN(modified.getTime());
     return this.assets.upload(user.id, decodeFileName(fileName), valid ? modified : new Date(), request);
@@ -134,7 +134,7 @@ export class AssetsController {
     sendMedia(response, encodedVideoPath(id), "video/mp4");
   }
 
-  /** Unduhan paling kompatibel: JPEG untuk foto, MP4 H.264 untuk video. Bila file aslinya sudah begitu, dikirim apa adanya. */
+  /** The most compatible download: JPEG for photos, MP4 H.264 for videos. If the original file is already that, it is sent as is. */
   @Get("assets/:id/compatible")
   async compatible(@CurrentUser() user: User, @Param("id", ParseUUIDPipe) id: string, @Res() response: Response) {
     const { kind, path, originalName } = await this.assets.findFile(user.id, id);

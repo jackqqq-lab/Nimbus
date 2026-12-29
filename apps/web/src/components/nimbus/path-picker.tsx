@@ -11,7 +11,7 @@ export type PickKind = "folder" | "zip";
 
 type Props = { value: string; kinds: readonly PickKind[]; onChange: (path: string) => void };
 
-/** Memilih folder atau file ZIP lewat File Explorer di komputer Nimbus, tanpa mengetik jalur. */
+/** Chooses a folder or ZIP file through File Explorer on the Nimbus computer, without typing a path. */
 export function PathPicker({ value, kinds, onChange }: Props) {
   const t = useTranslations("picker");
   const [busy, setBusy] = useState(false);

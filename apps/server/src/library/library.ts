@@ -41,28 +41,28 @@ const withLiveVideos = (ownerId: string, ids: string[]) =>
 export async function applyAction(ownerId: string, action: LibraryAction, ids: string[]): Promise<void> {
   if (action === "purge") return purge(and(withLiveVideos(ownerId, ids), isNotNull(assets.deletedAt)));
   const change = Object.hasOwn(CHANGES, action) ? CHANGES[action] : undefined;
-  if (!change) throw new BadRequestException("Aksi tidak dikenal");
+  if (!change) throw new BadRequestException("Unknown action");
   await db
     .update(assets)
     .set(typeof change === "function" ? change() : change)
     .where(action === "favorite" ? and(withLiveVideos(ownerId, ids), eq(assets.isArchived, false)) : withLiveVideos(ownerId, ids));
 }
 
-/** Menghapus permanen. Datanya dulu, supaya tidak pernah ada foto di web yang filenya sudah hilang. */
+/** Permanent delete. The data first, so the web never shows a photo whose file is gone. */
 async function purge(condition: SQL | undefined): Promise<void> {
   const removed = await db
     .delete(assets)
     .where(condition)
     .returning({ id: assets.id, path: assets.path, name: assets.originalName, source: assets.source });
-  // Catatan "sudah diimpor" dilupakan juga, kalau tidak impor iCloud melewati file itu selamanya. Nama yang sama
-  // dari folder lain ikut terlupa, dan itu aman: impornya cuma memeriksa ulang lewat checksum.
+  // The "already imported" record is forgotten too, otherwise iCloud import skips that file forever. The same name
+  // from another folder is forgotten as well, and that is safe: the import just re-checks through the checksum.
   const names = removed.filter((asset) => asset.source === "icloud").map((asset) => asset.name);
   if (names.length)
     await db.delete(importedFiles).where(inArray(sql`regexp_replace(${importedFiles.path}, '^.*[/\\\\]', '')`, names));
   for (const { id, path } of removed) {
-    // Barisnya sudah hilang, jadi satu file yang terkunci (Windows) tidak boleh menghentikan sisanya.
+    // The row is already gone, so one locked file (Windows) must not stop the rest.
     for (const file of [path, thumbnailPath(id), previewPath(id), encodedVideoPath(id)])
-      await rm(file, { force: true }).catch((error) => console.error(`File tidak bisa dihapus, sisa di disk: ${file}`, error));
+      await rm(file, { force: true }).catch((error) => console.error(`File couldn't be deleted, left on disk: ${file}`, error));
   }
 }
 
@@ -72,7 +72,7 @@ export const purgeExpired = (before: Date) => purge(lt(assets.deletedAt, before)
 
 export const deleteFailed = (ownerId: string) => purge(and(eq(assets.ownerId, ownerId), eq(assets.status, "failed")));
 
-/** Foto di tanggal yang sama pada tahun-tahun sebelumnya. */
+/** Photos on the same date in earlier years. */
 export async function memories(ownerId: string, today: string): Promise<Memory[]> {
   const date = sql<string>`to_char(${assets.takenLocal}, 'YYYY-MM-DD')`;
   return db
@@ -129,7 +129,7 @@ export async function storage(ownerId: string): Promise<Storage> {
     .select({ drive: total(driveNodes.size) })
     .from(driveNodes)
     .where(eq(driveNodes.ownerId, ownerId));
-  // Drive tempat data disimpan sekarang, bukan DATA_DIR, karena lokasinya bisa dipindah.
+  // The drive where the data is stored now, not DATA_DIR, because the location can be moved.
   const root = storageRoot();
   const disk = await diskOf(root);
   return { ...library!, ...drive!, diskFree: disk.free, diskTotal: disk.total, diskName: parse(root).root };

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-/** Pintasan satu tombol. Diam saat pengguna sedang mengetik atau ada dialog yang terbuka. */
+/** A single-key shortcut. Stays quiet while the user is typing or a dialog is open. */
 export function useShortcut(key: string, run: () => void) {
   const latest = useRef(run);
   latest.current = run;

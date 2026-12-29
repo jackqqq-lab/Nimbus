@@ -28,7 +28,7 @@ export function readSessionToken(request: Request): string | null {
   return match?.[1] ?? null;
 }
 
-/** Semua rute wajib login, kecuali yang diberi @Public(). */
+/** Every route requires login, except those marked @Public(). */
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(

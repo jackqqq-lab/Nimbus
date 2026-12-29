@@ -3,7 +3,7 @@ import { and, eq, isNotNull, isNull, lte, type SQL, sql } from "drizzle-orm";
 import { db } from "../db/client.js";
 import { assets } from "../db/schema.js";
 
-// Batas untuk mencocokkan lewat nama, saat kode Live Photo tidak ada.
+// Limits for matching by name, when there is no Live Photo code.
 const MAX_SECONDS_APART = 5;
 const MAX_LIVE_DURATION = 6;
 
@@ -15,7 +15,7 @@ export const oppositeKind = (kind: AssetKind): AssetKind => (kind === "photo" ? 
 export const secondsFrom = (takenLocal: string) =>
   sql<number>`abs(extract(epoch from ${assets.takenLocal} - ${takenLocal}::timestamp))`;
 
-/** "IMG_1234_HEVC.MOV" dan "img_1234.heic" sama-sama menjadi "img_1234". */
+/** "IMG_1234_HEVC.MOV" and "img_1234.heic" both become "img_1234". */
 const nameStem = (name: SQL | typeof assets.originalName | string) =>
   sql`regexp_replace(lower(${name}), '(_hevc)?\\.[^.]*$', '')`;
 
@@ -26,7 +26,7 @@ const isFree = and(
   isNull(assets.deletedAt),
 );
 
-/** Worker berjalan paralel, jadi pemasangan dilakukan bergantian supaya tidak bentrok. */
+/** Workers run in parallel, so pairing takes turns to avoid collisions. */
 function exclusively<T>(work: (tx: Transaction) => Promise<T>): Promise<T> {
   return db.transaction(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('nimbus-live-photo'))`);
@@ -76,13 +76,13 @@ async function findPartner(tx: Transaction, asset: Asset): Promise<Asset | undef
   return search(
     sql`${nameStem(assets.originalName)} = ${nameStem(asset.originalName)}`,
     lte(secondsFrom(asset.takenLocal), MAX_SECONDS_APART),
-    // Dua kode yang berbeda berarti memang bukan pasangan.
+    // Two different codes mean they really aren't a pair.
     asset.contentIdentifier ? isNull(assets.contentIdentifier) : undefined,
     asset.kind === "photo" ? lte(assets.duration, MAX_LIVE_DURATION) : undefined,
   );
 }
 
-/** Mencari pasangan untuk satu aset yang baru selesai diproses. Urutan datangnya file bebas. */
+/** Finds a partner for one asset that has just finished processing. The order the files arrive in doesn't matter. */
 export function linkAutomatically(assetId: string): Promise<boolean> {
   return exclusively(async (tx) => {
     const asset = await findFree(tx, assetId, eq(assets.liveManual, false));
@@ -93,7 +93,7 @@ export function linkAutomatically(assetId: string): Promise<boolean> {
   });
 }
 
-/** Memasangkan aset yang sudah ada sebelum fitur ini, atau yang terlewat saat server mati. */
+/** Pairs assets that existed before this feature, or that were missed when the server went down. */
 export async function linkExisting(): Promise<number> {
   const videos = await db
     .select({ id: assets.id })
