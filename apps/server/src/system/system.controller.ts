@@ -1,14 +1,18 @@
 import { execFile } from "node:child_process";
 import { BadRequestException, Body, ConflictException, Controller, HttpCode, Post } from "@nestjs/common";
 import { promisify } from "node:util";
+import { lastPickDir, rememberPick } from "./last-pick.js";
 
 const run = promisify(execFile);
 
+// Folder awal dikirim sebagai literal PowerShell satu kutip, jadi kutipnya digandakan.
 const SCRIPTS = {
-  folder: `$d = New-Object System.Windows.Forms.FolderBrowserDialog
-$d.ShowNewFolderButton = $true`,
-  zip: `$d = New-Object System.Windows.Forms.OpenFileDialog
-$d.Filter = 'File ZIP (*.zip)|*.zip'`,
+  folder: (dir: string) => `$d = New-Object System.Windows.Forms.FolderBrowserDialog
+$d.ShowNewFolderButton = $true
+$d.SelectedPath = '${dir.replaceAll("'", "''")}'`,
+  zip: (dir: string) => `$d = New-Object System.Windows.Forms.OpenFileDialog
+$d.Filter = 'File ZIP (*.zip)|*.zip'
+$d.InitialDirectory = '${dir.replaceAll("'", "''")}'`,
 };
 
 let open = false;
@@ -23,7 +27,7 @@ async function pick(kind: keyof typeof SCRIPTS): Promise<string | null> {
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $owner = New-Object System.Windows.Forms.Form -Property @{ TopMost = $true; ShowInTaskbar = $false; Opacity = 0; StartPosition = 'CenterScreen' }
 $owner.Show()
-${SCRIPTS[kind]}
+${SCRIPTS[kind](await lastPickDir())}
 if ($d.ShowDialog($owner) -eq 'OK') { if ($d -is [System.Windows.Forms.FolderBrowserDialog]) { $d.SelectedPath } else { $d.FileName } }
 $owner.Dispose()`;
   try {
@@ -32,7 +36,9 @@ $owner.Dispose()`;
       ["-NoProfile", "-STA", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")],
       { timeout: 10 * 60 * 1000, windowsHide: false },
     );
-    return stdout.trim() || null;
+    const picked = stdout.trim();
+    if (picked) await rememberPick(kind, picked);
+    return picked || null;
   } finally {
     open = false;
   }

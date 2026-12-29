@@ -16,7 +16,8 @@ export async function startQueue(): Promise<PgBoss> {
     policy: "exclusive",
     retryLimit: 2,
     retryDelay: 10,
-    expireInSeconds: 2 * 60 * 60,
+    // Video HDR panjang bisa memakan berjam-jam. Pekerjaan yang mati sudah ditangani heartbeat, jadi batas ini hanya memotong yang masih hidup.
+    expireInSeconds: 24 * 60 * 60,
     heartbeatSeconds: 60,
   } as const;
   await boss.createQueue(PROCESS_ASSET, assetQueue);

@@ -8,7 +8,7 @@ import { filterAssets } from "../assets/filter.js";
 import { config, storageRoot } from "../config.js";
 import { db } from "../db/client.js";
 import { diskOf } from "../storage/storage.js";
-import { assetExif, assets, driveNodes } from "../db/schema.js";
+import { assetExif, assets, driveNodes, importedFiles } from "../db/schema.js";
 
 const CHANGES: Record<
   Exclude<LibraryAction, "purge">,
@@ -50,10 +50,19 @@ export async function applyAction(ownerId: string, action: LibraryAction, ids: s
 
 /** Menghapus permanen. Datanya dulu, supaya tidak pernah ada foto di web yang filenya sudah hilang. */
 async function purge(condition: SQL | undefined): Promise<void> {
-  const removed = await db.delete(assets).where(condition).returning({ id: assets.id, path: assets.path });
+  const removed = await db
+    .delete(assets)
+    .where(condition)
+    .returning({ id: assets.id, path: assets.path, name: assets.originalName, source: assets.source });
+  // Catatan "sudah diimpor" dilupakan juga, kalau tidak impor iCloud melewati file itu selamanya. Nama yang sama
+  // dari folder lain ikut terlupa, dan itu aman: impornya cuma memeriksa ulang lewat checksum.
+  const names = removed.filter((asset) => asset.source === "icloud").map((asset) => asset.name);
+  if (names.length)
+    await db.delete(importedFiles).where(inArray(sql`regexp_replace(${importedFiles.path}, '^.*[/\\\\]', '')`, names));
   for (const { id, path } of removed) {
+    // Barisnya sudah hilang, jadi satu file yang terkunci (Windows) tidak boleh menghentikan sisanya.
     for (const file of [path, thumbnailPath(id), previewPath(id), encodedVideoPath(id)])
-      await rm(file, { force: true });
+      await rm(file, { force: true }).catch((error) => console.error(`File tidak bisa dihapus, sisa di disk: ${file}`, error));
   }
 }
 

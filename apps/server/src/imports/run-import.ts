@@ -13,7 +13,7 @@ import { ingest, ingestLinked } from "../assets/ingest.js";
 import { toLocalTime } from "../assets/local-time.js";
 import { config } from "../config.js";
 import { db } from "../db/client.js";
-import { importedFiles, importRuns, users } from "../db/schema.js";
+import { assets, importedFiles, importRuns, users } from "../db/schema.js";
 import { downloadFromIcloud, ImportError, readIcloudSettings } from "./icloud.js";
 import { type PhotoDetails, readPhotoDetails } from "./photo-details.js";
 
@@ -231,11 +231,17 @@ export async function scanWatchFolder(boss: PgBoss): Promise<void> {
     const { mtime, ctime, size } = await stat(path);
     if (!kindFromName(name) || size === 0 || Date.now() - Math.max(mtime.getTime(), ctime.getTime()) < SETTLED_MS)
       continue;
-    await ingest(
+    const { id } = await ingest(
       boss,
       { ownerId: owner.id, name, takenLocal: toLocalTime(mtime), source: "watch" },
       createReadStream(path),
     );
-    await rm(path);
+    const [asset] = await db.select({ deletedAt: assets.deletedAt }).from(assets).where(eq(assets.id, id));
+    await removeSettled(path, asset?.deletedAt ?? null);
   }
+}
+
+/** Foto yang masih di Sampah belum aman: kalau Sampah dikosongkan, file ini satu-satunya salinannya. */
+export async function removeSettled(path: string, trashedAt: Date | null): Promise<void> {
+  if (!trashedAt) await rm(path);
 }

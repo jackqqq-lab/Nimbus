@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { LibraryAction } from "@nimbus/shared";
+import type { LibraryAction, TimelineAsset } from "@nimbus/shared";
 import { Button } from "@/components/ui/button";
 import { PurgeDialog, TrashDialog } from "@/components/ui/dialogs";
 import { assetUrl } from "@/lib/api";
@@ -116,8 +116,9 @@ export function PhotoViewer({ filter, view, initialInfo = false, position, month
   const locale = useLocale();
   const element = useRef<HTMLDialogElement>(null);
   const { run, runAsync } = useLibraryAction();
-  const [dialog, setDialog] = useState<"purge" | "share" | "trash" | null>(null);
-  const [menu, setMenu] = useState<Point | null>(null);
+  // Fotonya dikunci saat dialog atau menu dibuka: selama impor berjalan, isi posisi ini bisa bergeser ke foto lain.
+  const [dialog, setDialog] = useState<{ kind: "purge" | "share" | "trash"; asset: TimelineAsset } | null>(null);
+  const [menu, setMenu] = useState<{ point: Point; asset: TimelineAsset } | null>(null);
   const [showInfo, setShowInfo] = useState(initialInfo);
   const [full, setFull] = useState(false);
   const [zoomMode, setZoomMode] = useState(false);
@@ -190,13 +191,13 @@ export function PhotoViewer({ filter, view, initialInfo = false, position, month
     (trash
       ? [
           { label: "actions.restore", icon: RotateCcw, onClick: () => act("restore") },
-          { label: "actions.purge", icon: Trash2, onClick: () => setDialog("purge") },
+          { label: "actions.purge", icon: Trash2, onClick: () => setDialog({ kind: "purge", asset }) },
         ]
       : // Yang disembunyikan tidak bisa dibagikan atau difavoritkan.
         asset.isArchived
         ? []
         : [
-            { label: "viewer.share", icon: Share2, onClick: () => setDialog("share") },
+            { label: "viewer.share", icon: Share2, onClick: () => setDialog({ kind: "share", asset }) },
             {
               label: asset.isFavorite ? "actions.unfavorite" : "actions.favorite",
               icon: Heart,
@@ -222,14 +223,14 @@ export function PhotoViewer({ filter, view, initialInfo = false, position, month
         if (event.key === "ArrowRight") goNext();
         if (view === "trash") return;
         if (event.key.toLowerCase() === "f" && !asset?.isArchived) act(asset?.isFavorite ? "unfavorite" : "favorite");
-        if (event.key === "Delete" && asset) setDialog("trash");
+        if (event.key === "Delete" && asset) setDialog({ kind: "trash", asset });
       }}
       className="fixed inset-0 m-0 size-full max-h-none max-w-none place-items-center overflow-hidden bg-transparent p-0 text-text backdrop:bg-black/60 open:grid"
     >
       <div
         onContextMenu={(event) => {
           event.preventDefault();
-          if (asset) setMenu({ x: event.clientX, y: event.clientY });
+          if (asset) setMenu({ point: { x: event.clientX, y: event.clientY }, asset });
         }}
         className={`relative flex flex-col overflow-hidden bg-surface ${
           full
@@ -329,7 +330,7 @@ export function PhotoViewer({ filter, view, initialInfo = false, position, month
                 </a>
               )}
               {asset && !trash && (
-                <Button variant="ghost" className="px-0 text-danger hover:bg-danger-soft" aria-label={t("actions.trash")} title={t("actions.trash")} onClick={() => setDialog("trash")}>
+                <Button variant="ghost" className="px-0 text-danger hover:bg-danger-soft" aria-label={t("actions.trash")} title={t("actions.trash")} onClick={() => setDialog({ kind: "trash", asset })}>
                   <Trash2 className="size-6" aria-hidden />
                 </Button>
               )}
@@ -342,7 +343,7 @@ export function PhotoViewer({ filter, view, initialInfo = false, position, month
                   aria-haspopup="menu"
                   onClick={(event) => {
                     const box = event.currentTarget.getBoundingClientRect();
-                    setMenu({ x: box.right - 256, y: box.bottom + 6 });
+                    if (asset) setMenu({ point: { x: box.right - 256, y: box.bottom + 6 }, asset });
                   }}
                 >
                   <Ellipsis className="size-6" aria-hidden />
@@ -444,34 +445,34 @@ export function PhotoViewer({ filter, view, initialInfo = false, position, month
         )}
       </div>
 
-      {asset && menu && (
+      {menu && (
         <AssetMenu
-          asset={asset}
+          asset={menu.asset}
           view={view}
-          point={menu}
+          point={menu.point}
           onInfo={() => setShowInfo(true)}
           onActed={(action) => action !== "favorite" && !(action === "unfavorite" && view !== "favorites") && onClose()}
           onClose={() => setMenu(null)}
         />
       )}
-      {asset && dialog === "trash" && (
+      {dialog?.kind === "trash" && (
         <TrashDialog
           count={1}
           onSubmit={async () => {
-            await runAsync({ action: "trash", ids: [asset.id] });
+            await runAsync({ action: "trash", ids: [dialog.asset.id] });
             onClose();
           }}
           onClose={() => setDialog(null)}
         />
       )}
-      {asset && dialog === "share" && (
-        <ShareDialog name={detail?.originalName ?? t("viewer.thisItem")} target={{ assetId: asset.id }} onClose={() => setDialog(null)} />
+      {dialog?.kind === "share" && (
+        <ShareDialog name={detail?.originalName ?? t("viewer.thisItem")} target={{ assetId: dialog.asset.id }} onClose={() => setDialog(null)} />
       )}
-      {asset && dialog === "purge" && (
+      {dialog?.kind === "purge" && (
         <PurgeDialog
           count={1}
           onSubmit={async (password) => {
-            await runAsync({ action: "purge", ids: [asset.id], password });
+            await runAsync({ action: "purge", ids: [dialog.asset.id], password });
             onClose();
           }}
           onClose={() => setDialog(null)}

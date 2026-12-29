@@ -1,4 +1,7 @@
+import { createReadStream, type ReadStream } from "node:fs";
+import { stat } from "node:fs/promises";
 import { extname, parse } from "node:path";
+import type { Readable } from "node:stream";
 import { and, eq, inArray } from "drizzle-orm";
 import type { Response } from "express";
 import yazl from "yazl";
@@ -16,18 +19,38 @@ function uniqueName(name: string, used: Set<string>): string {
 }
 
 /** Dikirim sambil dibuat, jadi album besar tidak memenuhi memori. */
-export function sendZip(response: Response, name: string, files: ZipFile[]): void {
+export async function sendZip(response: Response, name: string, files: ZipFile[]): Promise<void> {
   const zip = new yazl.ZipFile();
   const used = new Set<string>();
+  const open: ReadStream[] = [];
+  let closed = false;
   const abort = (error: unknown) => {
     console.error("ZIP gagal dibuat:", error);
     response.destroy();
   };
   zip.on("error", abort);
   response.attachment(name).type("application/zip");
+  // yazl tidak menutup file yang sedang dibaca kalau unduhannya batal, jadi streamnya dipegang dan ditutup di sini.
+  response.on("close", () => {
+    closed = true;
+    (zip.outputStream as Readable).destroy();
+    for (const stream of open) stream.destroy();
+  });
   zip.outputStream.on("error", abort).pipe(response);
-  // Foto dan video sudah terkompresi.
-  for (const file of files) zip.addFile(file.path, uniqueName(file.name, used), { compress: false });
+  try {
+    for (const file of files) {
+      const { mtime, mode } = await stat(file.path);
+      // Foto dan video sudah terkompresi.
+      zip.addReadStreamLazy(uniqueName(file.name, used), { compress: false, mtime, mode }, (done) => {
+        if (closed) return;
+        const stream = createReadStream(file.path).on("error", abort);
+        open.push(stream);
+        done(null, stream);
+      });
+    }
+  } catch (error) {
+    return abort(error);
+  }
   zip.end();
 }
 

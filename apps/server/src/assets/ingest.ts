@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
-import { copyFile, link, mkdir, rm } from "node:fs/promises";
+import { access, copyFile, link, mkdir, rm } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { Readable, Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -47,6 +47,7 @@ async function register(boss: PgBoss, incoming: Incoming, { path, checksum, size
   const { ownerId, takenLocal, source, isFavorite } = incoming;
   const originalName = safeFileName(incoming.name);
   let created: { id: string } | undefined;
+  let keep = false;
   try {
     [created] = await db
       .insert(assets)
@@ -63,28 +64,40 @@ async function register(boss: PgBoss, incoming: Incoming, { path, checksum, size
       })
       .onConflictDoNothing({ target: [assets.ownerId, assets.checksum] })
       .returning({ id: assets.id });
-  } finally {
-    if (!created) await rm(path, { force: true });
-  }
-  if (created) {
-    await enqueueAsset(boss, created.id);
-    return { id: created.id, duplicate: false };
-  }
 
-  const [existing] = await db
-    .select({ id: assets.id, deletedAt: assets.deletedAt, liveVideoId: assets.liveVideoId })
-    .from(assets)
-    .where(and(eq(assets.ownerId, ownerId), eq(assets.checksum, checksum)));
-  // Upload sendiri berarti fotonya diinginkan lagi. Impor otomatis tidak boleh mengosongkan Sampah.
-  if (existing?.deletedAt && source === "upload") {
-    const ids = existing.liveVideoId ? [existing.id, existing.liveVideoId] : [existing.id];
-    await db
-      .update(assets)
-      .set({ deletedAt: null })
-      .where(and(inArray(assets.id, ids), isNotNull(assets.deletedAt)));
-    return { id: existing.id, duplicate: false };
+    if (created) {
+      keep = true;
+      await enqueueAsset(boss, created.id);
+      return { id: created.id, duplicate: false };
+    }
+
+    const [existing] = await db
+      .select({ id: assets.id, path: assets.path, deletedAt: assets.deletedAt, liveVideoId: assets.liveVideoId })
+      .from(assets)
+      .where(and(eq(assets.ownerId, ownerId), eq(assets.checksum, checksum)));
+    // Barisnya ada tapi filenya sudah hilang dari disk (folder dihapus manual): pakai file yang baru masuk ini.
+    const missing = await access(existing!.path).then(
+      () => false,
+      (error: NodeJS.ErrnoException) => error.code === "ENOENT",
+    );
+    if (missing) {
+      keep = true;
+      await db.update(assets).set({ path, status: "processing" }).where(eq(assets.id, existing!.id));
+      await enqueueAsset(boss, existing!.id);
+    }
+    // Upload sendiri berarti fotonya diinginkan lagi. Impor otomatis tidak boleh mengosongkan Sampah.
+    if (existing!.deletedAt && source === "upload") {
+      const ids = existing!.liveVideoId ? [existing!.id, existing!.liveVideoId] : [existing!.id];
+      await db
+        .update(assets)
+        .set({ deletedAt: null })
+        .where(and(inArray(assets.id, ids), isNotNull(assets.deletedAt)));
+      return { id: existing!.id, duplicate: false };
+    }
+    return { id: existing!.id, duplicate: !missing };
+  } finally {
+    if (!keep) await rm(path, { force: true });
   }
-  return { id: existing!.id, duplicate: true };
 }
 
 async function inboxPath(name: string): Promise<string> {

@@ -189,8 +189,23 @@ async function purge(condition: SQL | undefined): Promise<void> {
       .from(driveNodes)
       .where(and(isNotNull(driveNodes.deletedAt), condition));
     for (const { id } of doomed) {
+      // Filenya dihapus dulu. Kalau terkunci (Windows), itemnya tetap di Sampah dan dicoba lagi pada pembersihan berikutnya.
+      try {
+        await rm(join(config.driveTrashDir, id), { recursive: true, force: true });
+      } catch (error) {
+        console.error(`Item Sampah tidak bisa dihapus, dicoba lagi nanti: ${id}`, error);
+        continue;
+      }
+      // Item di dalam folder ini yang sudah lebih dulu di Sampah punya filenya sendiri di sana, jadi jangan ikut terhapus cascade.
+      await tx.execute(sql`
+        WITH RECURSIVE inside AS (
+          SELECT id FROM drive_nodes WHERE parent_id = ${id}
+          UNION ALL
+          SELECT n.id FROM drive_nodes n JOIN inside ON n.parent_id = inside.id
+        )
+        UPDATE drive_nodes SET parent_id = NULL
+        WHERE deleted_at IS NOT NULL AND id IN (SELECT id FROM inside)`);
       await tx.delete(driveNodes).where(eq(driveNodes.id, id));
-      await rm(join(config.driveTrashDir, id), { recursive: true, force: true });
     }
   });
 }
