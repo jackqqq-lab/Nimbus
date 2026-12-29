@@ -57,12 +57,13 @@ export class AssetsService {
 
   async status(ownerId: string): Promise<ProcessingStatus> {
     const rows = await db
-      .select({ status: assets.status, count: count() })
+      .select({ status: assets.status, source: assets.source, count: count() })
       .from(assets)
       .where(eq(assets.ownerId, ownerId))
-      .groupBy(assets.status);
-    const countOf = (status: string) => rows.find((row) => row.status === status)?.count ?? 0;
-    return { processing: countOf("processing"), failed: countOf("failed") };
+      .groupBy(assets.status, assets.source);
+    const countOf = (status: string, source?: string) =>
+      rows.filter((row) => row.status === status && (!source || row.source === source)).reduce((sum, row) => sum + row.count, 0);
+    return { processing: countOf("processing"), failed: countOf("failed"), failedOnlyCopy: countOf("failed", "watch") };
   }
 
   /**

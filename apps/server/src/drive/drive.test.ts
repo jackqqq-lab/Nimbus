@@ -49,7 +49,7 @@ async function lock(path: string): Promise<() => void> {
   const child = spawn("powershell.exe", [
     "-NoProfile",
     "-Command",
-    `$f = [IO.File]::Open('${path.replaceAll("'", "''")}', 'Open', 'Read', 'None'); 'siap'; Start-Sleep 120`,
+    `$f = [IO.File]::Open('${path.replaceAll("'", "''")}', 'Open', 'Read', 'None'); 'ready'; Start-Sleep 120`,
   ]);
   await new Promise<void>((resolve, reject) => {
     child.stdout.once("data", () => resolve());

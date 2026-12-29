@@ -112,7 +112,12 @@ function ProcessingStatus() {
       {confirming && (
         <ConfirmDialog
           title={t("photos.deleteFailed")}
-          text={t("photos.deleteFailedHint")}
+          text={[
+            t("photos.deleteFailedHint", { count: status?.failed ?? 0 }),
+            status?.failedOnlyCopy ? t("photos.deleteFailedOnlyCopy", { count: status.failedOnlyCopy }) : "",
+          ]
+            .filter(Boolean)
+            .join(" ")}
           action={t("actions.purge")}
           onSubmit={() => api<void>("/library/failed", { method: "DELETE" }).then(refresh)}
           onClose={() => setConfirming(false)}

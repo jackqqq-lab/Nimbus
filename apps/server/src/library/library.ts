@@ -53,12 +53,18 @@ async function purge(condition: SQL | undefined): Promise<void> {
   const removed = await db
     .delete(assets)
     .where(condition)
-    .returning({ id: assets.id, path: assets.path, name: assets.originalName, source: assets.source });
-  // The "already imported" record is forgotten too, otherwise iCloud import skips that file forever. The same name
-  // from another folder is forgotten as well, and that is safe: the import just re-checks through the checksum.
-  const names = removed.filter((asset) => asset.source === "icloud").map((asset) => asset.name);
-  if (names.length)
-    await db.delete(importedFiles).where(inArray(sql`regexp_replace(${importedFiles.path}, '^.*[/\\\\]', '')`, names));
+    .returning({ id: assets.id, path: assets.path, name: assets.originalName, size: assets.size, source: assets.source });
+  // The "already imported" record stays on purpose: if icloudpd downloads the file again, the import skips it, so a
+  // deleted photo doesn't come back. Only the downloaded copy is removed. icloudpd uses a folder per date, so the same
+  // name can exist twice: the name and the size must both match.
+  for (const { name, size } of removed.filter((asset) => asset.source === "icloud")) {
+    const sources = await db
+      .select({ path: importedFiles.path })
+      .from(importedFiles)
+      .where(and(eq(sql`regexp_replace(${importedFiles.path}, '^.*[/\\\\]', '')`, name), eq(importedFiles.size, size)));
+    for (const { path } of sources)
+      await rm(path, { force: true }).catch((error) => console.error(`File couldn't be deleted, left on disk: ${path}`, error));
+  }
   for (const { id, path } of removed) {
     // The row is already gone, so one locked file (Windows) must not stop the rest.
     for (const file of [path, thumbnailPath(id), previewPath(id), encodedVideoPath(id)])

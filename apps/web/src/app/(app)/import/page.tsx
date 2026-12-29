@@ -87,7 +87,7 @@ function Icloud({ state }: { state: IcloudState }) {
           </a>
         </p>
       )}
-      <form onSubmit={submit} className="flex flex-col gap-3">
+      <form key={String(state.enabled)} onSubmit={submit} className="flex flex-col gap-3">
         <Field label={t("email")}>
           <Input name="username" type="email" required defaultValue={state.username} autoComplete="off" />
         </Field>
@@ -169,8 +169,11 @@ function Runs() {
   const hourly = useQuery(icloudQuery).data?.enabled;
   const cancel = useMutation({
     mutationFn: (run: ImportRun) => postJson<void>(`/imports/${run.id}/cancel`, {}),
-    onSuccess: (_, run) => toast(run.source === "icloud" && hourly ? { text: t("cancelHourly"), kind: "warning" } : { text: t("cancelDone"), kind: "success" }),
-    onSettled: () => client.invalidateQueries({ queryKey: importsQuery.queryKey }),
+    onSuccess: (_, run) => toast({ text: t(run.source === "icloud" && hourly ? "cancelHourly" : "cancelDone"), kind: "success" }),
+    onSettled: () => {
+      client.invalidateQueries({ queryKey: importsQuery.queryKey });
+      client.invalidateQueries({ queryKey: icloudQuery.queryKey });
+    },
   });
   const processing = useQuery(statusQuery).data?.processing;
   const [asking, setAsking] = useState<ImportRun | null>(null);

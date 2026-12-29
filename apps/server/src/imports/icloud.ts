@@ -1,5 +1,7 @@
-import { execFile, spawn } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
+import { join, parse } from "node:path";
 import { promisify } from "node:util";
 import type { IcloudSettings, IcloudState } from "@nimbus/shared";
 import { eq } from "drizzle-orm";
@@ -47,28 +49,84 @@ export async function icloudState(): Promise<IcloudState> {
   };
 }
 
-/** Only copies from iCloud. The option that deletes from iCloud is deliberately never used. */
+/** Options that delete or change photos in the real iCloud account. Nimbus must never pass them (see icloud.test.ts). */
+export const FORBIDDEN_ICLOUDPD_OPTIONS = ["--delete-after-download", "--keep-icloud-recent-days"];
+
+/** Only copies from iCloud. */
+export const downloadArguments = (username: string) => [
+  ...account(username),
+  "--directory",
+  config.icloudDir,
+  "--size",
+  "original",
+  "--no-progress-bar",
+  "--log-level",
+  "info",
+];
+
+const pidFile = join(config.dataDir, "icloudpd.pid");
+const running = new Set<number>();
+
+/** icloudpd.exe starts a second process inside it, so the whole tree must be stopped. */
+const killTree = (pid: number) => {
+  try {
+    execFileSync("taskkill", ["/pid", String(pid), "/t", "/f"], { windowsHide: true, stdio: "ignore" });
+  } catch {
+    // Already gone.
+  }
+};
+
+/** Stops every icloudpd this worker started. Synchronous, so it also works inside the "exit" event. */
+export function stopIcloudpd(): void {
+  for (const pid of running) killTree(pid);
+  running.clear();
+  rmSync(pidFile, { force: true });
+}
+
+/**
+ * After a hard kill the worker can't clean up, so the pid it left behind is checked on the next start. The process is
+ * only stopped when it still has icloudpd's name, because Windows reuses pids.
+ */
+export function stopLeftoverIcloudpd(imageName = parse(config.icloudpd).name): boolean {
+  let pid: number;
+  try {
+    pid = Number(readFileSync(pidFile, "utf8"));
+  } catch {
+    return false;
+  }
+  rmSync(pidFile, { force: true });
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    const listed = execFileSync("tasklist", ["/fi", `PID eq ${pid}`, "/fo", "csv", "/nh"], { windowsHide: true, encoding: "utf8" });
+    if (!listed.toLowerCase().includes(`"${imageName.toLowerCase()}`)) return false;
+  } catch {
+    return false;
+  }
+  killTree(pid);
+  return true;
+}
+
+/** Remembers a child so it is stopped with the worker, even if the worker dies in the middle of an import. */
+export function trackIcloudpd(pid: number): () => void {
+  running.add(pid);
+  writeFileSync(pidFile, String(pid));
+  return () => {
+    running.delete(pid);
+    if (running.size === 0) rmSync(pidFile, { force: true });
+  };
+}
+
 export async function downloadFromIcloud(username: string, signal: AbortSignal): Promise<void> {
   await mkdir(config.icloudDir, { recursive: true });
   await mkdir(config.icloudSecretsDir, { recursive: true });
-  const child = spawn(
-    config.icloudpd,
-    [
-      ...account(username),
-      "--directory",
-      config.icloudDir,
-      "--size",
-      "original",
-      "--no-progress-bar",
-      "--log-level",
-      "info",
-    ],
-    { stdio: ["ignore", "pipe", "pipe"], windowsHide: true },
-  );
+  const child = spawn(config.icloudpd, downloadArguments(username), {
+    stdio: ["ignore", "pipe", "pipe"],
+    windowsHide: true,
+  });
+  const untrack = child.pid ? trackIcloudpd(child.pid) : () => {};
 
-  // icloudpd.exe starts a second process inside it, so both must be stopped.
   const stop = () => {
-    if (child.pid) execFile("taskkill", ["/pid", String(child.pid), "/t", "/f"], { windowsHide: true }, () => {});
+    if (child.pid) killTree(child.pid);
   };
   if (signal.aborted) stop();
   signal.addEventListener("abort", stop, { once: true });
@@ -85,7 +143,10 @@ export async function downloadFromIcloud(username: string, signal: AbortSignal):
       reject(error.code === "ENOENT" ? new ImportError("icloudpd isn't installed on this laptop.") : error),
     );
     child.on("close", resolve);
-  }).finally(() => signal.removeEventListener("abort", stop));
+  }).finally(() => {
+    signal.removeEventListener("abort", stop);
+    untrack();
+  });
   signal.throwIfAborted();
   if (code === 0) return;
   console.error("icloudpd stopped:", tail);

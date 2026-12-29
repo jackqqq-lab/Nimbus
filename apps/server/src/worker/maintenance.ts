@@ -65,7 +65,7 @@ function repeat(name: string, every: number, task: () => Promise<void>): void {
 export function startMaintenance(boss: PgBoss): void {
   repeat("Watch folder", MINUTE, () => scanWatchFolder(boss));
   repeat("Photo analysis", MINUTE / 4, analyzePending);
-  repeat("Sinkron iCloud", HOUR, () => syncIcloud(boss));
-  repeat("Bersih-bersih", HOUR, cleanUp);
-  repeat("Cadangan database", HOUR, backupDatabase);
+  repeat("iCloud sync", HOUR, () => syncIcloud(boss));
+  repeat("Clean-up", HOUR, cleanUp);
+  repeat("Database backup", HOUR, backupDatabase);
 }

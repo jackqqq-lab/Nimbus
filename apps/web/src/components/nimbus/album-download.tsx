@@ -1,7 +1,7 @@
 import { useTranslations } from "next-intl";
 import { Modal } from "@/components/ui/modal";
 
-/** Pilihan isi unduhan album. */
+/** What an album download contains. */
 export function AlbumDownloadDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const t = useTranslations("albums");
   const options = [

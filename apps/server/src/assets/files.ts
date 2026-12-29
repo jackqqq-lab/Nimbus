@@ -55,6 +55,26 @@ export async function moveWithoutOverwrite(source: string, folder: string, name:
   }
 }
 
+/**
+ * Moves a file and records its new location. If recording fails (database down), the file goes back to where it was,
+ * so the stored path still points at a file that exists and the job can simply be retried.
+ */
+export async function moveThenRecord(
+  source: string,
+  folder: string,
+  name: string,
+  record: (target: string) => Promise<void>,
+): Promise<string> {
+  const target = await moveWithoutOverwrite(source, folder, name);
+  try {
+    await record(target);
+  } catch (error) {
+    await moveFile(target, source).catch((moveError) => console.error(`Couldn't move ${target} back to ${source}:`, moveError));
+    throw error;
+  }
+  return target;
+}
+
 const shard = (id: string) => id.slice(0, 2);
 
 export const thumbnailPath = (id: string) => join(config.thumbsDir, shard(id), `${id}-thumb.webp`);

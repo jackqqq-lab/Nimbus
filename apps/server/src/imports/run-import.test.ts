@@ -47,3 +47,23 @@ test("an iCloud edited copy (-adjusted) is recognized, a regular photo isn't", (
   assert.equal(isEditedCopy("IMG_1741_HEVC.MOV"), false);
   assert.equal(isEditedCopy("holiday-adjusted-bali.jpg"), false);
 });
+
+const { retry } = await import("./run-import.js");
+
+test("retry tries again after a failure and gives up with the last error", async () => {
+  let calls = 0;
+  await retry(async () => {
+    if (++calls < 3) throw new Error("database is down");
+  }, 5, 1);
+  assert.equal(calls, 3);
+
+  calls = 0;
+  await assert.rejects(
+    retry(async () => {
+      calls++;
+      throw new Error("still down");
+    }, 3, 1),
+    /still down/,
+  );
+  assert.equal(calls, 3);
+});

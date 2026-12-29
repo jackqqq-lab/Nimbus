@@ -1,5 +1,5 @@
-import { createReadStream, type Dirent } from "node:fs";
-import { mkdir, readdir, readFile, rename, rm, stat } from "node:fs/promises";
+import type { Dirent } from "node:fs";
+import { mkdir, open, readdir, readFile, rename, rm, stat } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
 import type { Readable } from "node:stream";
 import { text } from "node:stream/consumers";
@@ -9,7 +9,7 @@ import { and, eq } from "drizzle-orm";
 import type { PgBoss } from "pg-boss";
 import yauzl from "yauzl";
 import { kindFromName } from "../assets/files.js";
-import { ingest, ingestLinked } from "../assets/ingest.js";
+import { ingest, ingestLinked, type Incoming } from "../assets/ingest.js";
 import { toLocalTime } from "../assets/local-time.js";
 import { config, legacyWatchDir } from "../config.js";
 import { db } from "../db/client.js";
@@ -137,7 +137,7 @@ async function importFolder(boss: PgBoss, run: Run, counter: Counter): Promise<v
       );
     } else if (kindFromName(name)) {
       await counter.count(name, async () =>
-        ingest(boss, incoming(name, (await stat(path)).mtime), createReadStream(path)),
+        ingestFile(boss, incoming(name, (await stat(path)).mtime), path),
       );
     }
   }
@@ -215,36 +215,65 @@ export async function runImport(boss: PgBoss, runId: string): Promise<void> {
         : "The import stopped because of an error. Try again, files that were already imported will be skipped.";
   } finally {
     clearInterval(watch);
+    // Whatever ended the import, a download that is still going (icloudpd) must stop with it.
+    cancel.abort();
   }
-  await counter.save();
-  await db
-    .update(importRuns)
-    .set({ status: error ? "failed" : "done", error, finishedAt: new Date() })
-    .where(and(eq(importRuns.id, runId), eq(importRuns.status, "running")));
+  // A short database outage must not leave the import stuck on "running".
+  await retry(async () => {
+    await counter.save();
+    await db
+      .update(importRuns)
+      .set({ status: error ? "failed" : "done", error, finishedAt: new Date() })
+      .where(and(eq(importRuns.id, runId), eq(importRuns.status, "running")));
+  });
+}
+
+/** Tries again after a pause, and gives up with the last error. */
+export async function retry(work: () => Promise<void>, attempts = 6, waitMs = 5000): Promise<void> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await work();
+    } catch (error) {
+      if (attempt >= attempts) throw error;
+      console.error(`Failed (attempt ${attempt} of ${attempts}), trying again:`, error);
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
+    }
+  }
 }
 
 /** Keeps files the user left in the old folder: moves it over once, only if the new one doesn't exist yet. */
 export const adoptLegacyFolder = (from: string, to: string) => rename(from, to).catch(() => undefined);
 
 /** Everything placed in the watch folder is imported, then deleted from that folder once it is safe in the library. */
-export async function scanWatchFolder(boss: PgBoss): Promise<void> {
+export async function scanWatchFolder(boss: PgBoss, settledMs = SETTLED_MS): Promise<void> {
   await adoptLegacyFolder(legacyWatchDir, config.watchDir);
   await mkdir(config.watchDir, { recursive: true });
   const [owner] = await db.select({ id: users.id }).from(users).limit(1);
   if (!owner) return;
   for await (const path of walk(config.watchDir)) {
-    const name = basename(path);
-    const { mtime, ctime, size } = await stat(path);
-    if (!kindFromName(name) || size === 0 || Date.now() - Math.max(mtime.getTime(), ctime.getTime()) < SETTLED_MS)
-      continue;
-    const { id } = await ingest(
-      boss,
-      { ownerId: owner.id, name, takenLocal: toLocalTime(mtime), source: "watch" },
-      createReadStream(path),
+    // One file that can't be read or deleted (locked by another program) must not stop the others.
+    await importWatched(boss, owner.id, path, settledMs).catch((error) =>
+      console.error(`Watch folder: ${path} was skipped and will be tried again:`, error),
     );
-    const [asset] = await db.select({ deletedAt: assets.deletedAt }).from(assets).where(eq(assets.id, id));
-    await removeSettled(path, asset?.deletedAt ?? null);
   }
+}
+
+/**
+ * Opened first: a locked file then fails here, as an error that can be handled. A stream that fails to open on its
+ * own emits "error" before anything listens to it, and that crashes the worker.
+ */
+async function ingestFile(boss: PgBoss, incoming: Incoming, path: string): Promise<UploadResult> {
+  const file = await open(path);
+  return ingest(boss, incoming, file.createReadStream()).finally(() => file.close().catch(() => undefined));
+}
+
+async function importWatched(boss: PgBoss, ownerId: string, path: string, settledMs: number): Promise<void> {
+  const name = basename(path);
+  const { mtime, ctime, size } = await stat(path);
+  if (!kindFromName(name) || size === 0 || Date.now() - Math.max(mtime.getTime(), ctime.getTime()) < settledMs) return;
+  const { id } = await ingestFile(boss, { ownerId, name, takenLocal: toLocalTime(mtime), source: "watch" }, path);
+  const [asset] = await db.select({ deletedAt: assets.deletedAt }).from(assets).where(eq(assets.id, id));
+  await removeSettled(path, asset?.deletedAt ?? null);
 }
 
 /** A photo still in the Trash isn't safe yet: if the Trash is emptied, this file is the only copy. */

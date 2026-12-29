@@ -21,6 +21,7 @@ import { db } from "../db/client.js";
 import { importRuns } from "../db/schema.js";
 import { readText } from "../http.js";
 import { enqueueImport } from "../queue.js";
+import { cancelRun } from "./cancel.js";
 import { icloudState, saveIcloudSettings } from "./icloud.js";
 
 /** Doesn't make a second queue entry if the same import is still running. */
@@ -73,14 +74,7 @@ export class ImportsController {
   @HttpCode(204)
   @Post(":id/cancel")
   async cancel(@CurrentUser() user: User, @Param("id", ParseUUIDPipe) id: string) {
-    const cancelled = await db
-      .update(importRuns)
-      .set({ status: "cancelled", finishedAt: new Date() })
-      .where(
-        and(eq(importRuns.id, id), eq(importRuns.ownerId, user.id), inArray(importRuns.status, ["queued", "running"])),
-      )
-      .returning({ id: importRuns.id });
-    if (cancelled.length === 0) throw new ConflictException("This import is no longer running");
+    if (!(await cancelRun(user.id, id))) throw new ConflictException("This import is no longer running");
   }
 
   @Get("icloud")

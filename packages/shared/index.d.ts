@@ -44,7 +44,12 @@ export type AssetDetail = TimelineAsset & {
 
 export type UploadResult = { id: string; duplicate: boolean };
 
-export type ProcessingStatus = { processing: number; failed: number };
+export type ProcessingStatus = {
+  processing: number;
+  failed: number;
+  /** Failed files that came from the watch folder: they were removed there, so Nimbus holds the only copy. */
+  failedOnlyCopy: number;
+};
 
 export type LibraryAction = "favorite" | "unfavorite" | "archive" | "unarchive" | "trash" | "restore" | "purge";
 

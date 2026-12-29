@@ -13,3 +13,20 @@ test("Apple's CSV is read, including commas inside quotes", () => {
   assert.equal(first.isFavorite, true);
   assert.deepEqual(details.get("img_2.mov"), { takenLocal: null, isFavorite: false });
 });
+
+test("two photos with the same name don't share a date or favorite", () => {
+  const details = new Map();
+  readPhotoDetails(
+    [
+      "imgName,fileChecksum,favorite,hidden,deleted,originalCreationDate,viewCount",
+      'IMG_7.JPG,a,yes,no,no,"Friday October 8,2021 4:58 PM GMT",1',
+      'img_7.jpg,b,no,no,no,"Monday March 3,2025 9:00 AM GMT",1',
+      'IMG_7.JPG,c,yes,no,no,"Friday October 8,2021 4:58 PM GMT",1',
+      'IMG_8.JPG,d,yes,no,no,"Friday October 8,2021 4:58 PM GMT",1',
+      'IMG_8.JPG,d,yes,no,no,"Friday October 8,2021 4:58 PM GMT",1',
+    ].join("\r\n"),
+    details,
+  );
+  assert.deepEqual(details.get("img_7.jpg"), { takenLocal: null, isFavorite: false });
+  assert.equal(details.get("img_8.jpg").isFavorite, true, "the same row twice isn't a conflict");
+});

@@ -1,4 +1,4 @@
-/** The "Photo Details" CSV from Apple's ZIP: capture time and favorite, recorded per file name. */
+/** The "Photo Details" CSV from Apple's ZIP: capture time and favorite, recorded per file name. A name that appears twice with different rows is left without details. */
 export type PhotoDetails = Map<string, { takenLocal: string | null; isFavorite: boolean }>;
 
 function parseCsv(text: string): string[][] {
@@ -14,7 +14,7 @@ function parseCsv(text: string): string[][] {
   return rows;
 }
 
-/** Contoh isi Apple: "Friday October 8,2021 4:58 PM GMT". */
+/** Example from Apple: "Friday October 8,2021 4:58 PM GMT". */
 function parseDate(value: string): string | null {
   const date = new Date(value.replace(/^[A-Za-z]+day\s+/, "").replace(/,(?=\d)/, ", "));
   if (Number.isNaN(date.getTime())) return null;
@@ -30,10 +30,12 @@ export function readPhotoDetails(csv: string, details: PhotoDetails): void {
   if (name === -1) return;
   for (const row of rows) {
     const key = row[name]?.toLowerCase();
-    if (key)
-      details.set(key, {
-        takenLocal: parseDate(row[created] ?? ""),
-        isFavorite: row[favorite]?.toLowerCase() === "yes",
-      });
+    if (!key) continue;
+    const next = { takenLocal: parseDate(row[created] ?? ""), isFavorite: row[favorite]?.toLowerCase() === "yes" };
+    const known = details.get(key);
+    // Two different photos can share a name. Guessing would give one of them the other's date and favorite, so
+    // a name with conflicting rows gets neither: the import then uses the file's own date and no favorite.
+    const conflict = known && (known.takenLocal !== next.takenLocal || known.isFavorite !== next.isFavorite);
+    details.set(key, conflict ? { takenLocal: null, isFavorite: false } : next);
   }
 }

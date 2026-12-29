@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
-import { encodedVideoPath, moveWithoutOverwrite, previewPath, thumbnailPath } from "../assets/files.js";
+import { encodedVideoPath, moveThenRecord, previewPath, thumbnailPath } from "../assets/files.js";
 import { linkAutomatically } from "../assets/live-photo.js";
 import { config } from "../config.js";
 import { db } from "../db/client.js";
@@ -33,21 +33,22 @@ async function convert(asset: typeof assets.$inferSelect): Promise<void> {
       .onConflictDoUpdate({ target: assetExif.assetId, set: exif });
 
     const [year, month] = takenLocal.split("-") as [string, string];
-    const path = await moveWithoutOverwrite(asset.path, join(config.libraryDir, year, month), asset.originalName);
-
-    await db
-      .update(assets)
-      .set({
-        kind,
-        path,
-        takenLocal,
-        width: rotated ? height : width,
-        height: rotated ? width : height,
-        duration: meta.duration,
-        contentIdentifier: meta.contentIdentifier,
-        status: "ready",
-      })
-      .where(eq(assets.id, assetId));
+    await moveThenRecord(asset.path, join(config.libraryDir, year, month), asset.originalName, (path) =>
+      db
+        .update(assets)
+        .set({
+          kind,
+          path,
+          takenLocal,
+          width: rotated ? height : width,
+          height: rotated ? width : height,
+          duration: meta.duration,
+          contentIdentifier: meta.contentIdentifier,
+          status: "ready",
+        })
+        .where(eq(assets.id, assetId))
+        .then(() => undefined),
+    );
   } catch (error) {
     // The queue will still retry. If it succeeds, the status becomes "ready".
     await db.update(assets).set({ status: "failed" }).where(eq(assets.id, assetId));

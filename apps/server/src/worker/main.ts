@@ -2,10 +2,16 @@ import { eq } from "drizzle-orm";
 import { linkExisting } from "../assets/live-photo.js";
 import { db } from "../db/client.js";
 import { assets, importRuns } from "../db/schema.js";
+import { stopIcloudpd, stopLeftoverIcloudpd } from "../imports/icloud.js";
 import { runImport } from "../imports/run-import.js";
 import { enqueueAsset, startQueue, workAssets, workImports } from "../queue.js";
 import { startMaintenance } from "./maintenance.js";
 import { processAsset } from "./process-asset.js";
+
+// An icloudpd left behind by a worker that was killed would keep downloading with nobody watching it.
+if (stopLeftoverIcloudpd()) console.log("Stopped an icloudpd left over from the previous worker.");
+process.on("exit", stopIcloudpd);
+for (const signal of ["SIGINT", "SIGTERM", "SIGBREAK"] as const) process.on(signal, () => process.exit(0));
 
 const boss = await startQueue();
 
@@ -37,4 +43,4 @@ await db
 await workImports(boss, (runId) => runImport(boss, runId));
 startMaintenance(boss);
 
-console.log("Worker siap.");
+console.log("Worker ready.");

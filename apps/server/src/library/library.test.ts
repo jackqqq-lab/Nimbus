@@ -12,27 +12,38 @@ const { db, pool } = await import("../db/client.js");
 const { assets, importedFiles, users } = await import("../db/schema.js");
 const { emptyTrash } = await import("./library.js");
 const { thumbnailPath } = await import("../assets/files.js");
-const { eq } = await import("drizzle-orm");
+const { eq, inArray } = await import("drizzle-orm");
 
 after(() => pool.end());
 
-test("permanently deleting an iCloud photo also forgets its import record, so it can be imported again", { skip }, async () => {
+const exists = (path: string) => readFile(path).then(
+  () => true,
+  (error: NodeJS.ErrnoException) => error.code !== "ENOENT",
+);
+
+test("permanently deleting an iCloud photo removes its downloaded copy but keeps the import record, so it doesn't come back", { skip }, async () => {
   const [owner] = await db
     .insert(users)
     .values({ email: `${crypto.randomUUID()}@tes`, passwordHash: "x" })
     .returning({ id: users.id });
   const ownerId = owner!.id;
-  const gone = `C:\\inbox\\icloud\\2025\\${ownerId}\\IMG_1.HEIC`;
-  const kept = `C:\\inbox\\icloud\\2025\\${ownerId}\\IMG_2.HEIC`;
+  const folder = await mkdtemp(join(tmpdir(), "nimbus-"));
+  // icloudpd uses a folder per date: the same name and a different size is another photo.
+  await mkdir(join(folder, "a"));
+  await mkdir(join(folder, "b"));
+  const gone = join(folder, "a", "IMG_1.HEIC");
+  const sameNameOtherSize = join(folder, "b", "IMG_1.HEIC");
+  await writeFile(gone, "x");
+  await writeFile(sameNameOtherSize, "xxx");
   await db.insert(importedFiles).values([
     { path: gone, size: 1 },
-    { path: kept, size: 1 },
+    { path: sameNameOtherSize, size: 3 },
   ]);
   await db.insert(assets).values({
     ownerId,
     kind: "photo",
     status: "ready",
-    path: "C:\\library\\IMG_1.HEIC",
+    path: join(folder, "library.heic"),
     originalName: "IMG_1.HEIC",
     checksum: ownerId,
     size: 1,
@@ -43,17 +54,14 @@ test("permanently deleting an iCloud photo also forgets its import record, so it
 
   await emptyTrash(ownerId);
 
+  assert.equal(await exists(gone), false);
+  assert.equal(await exists(sameNameOtherSize), true);
   const left = (await db.select().from(importedFiles)).map((row) => row.path);
-  assert.equal(left.includes(gone), false);
-  assert.equal(left.includes(kept), true);
-  await db.delete(importedFiles).where(eq(importedFiles.path, kept));
+  assert.equal(left.includes(gone), true);
+  assert.equal(left.includes(sameNameOtherSize), true);
+  await db.delete(importedFiles).where(inArray(importedFiles.path, [gone, sameNameOtherSize]));
   await db.delete(users).where(eq(users.id, ownerId));
 });
-
-const exists = (path: string) => readFile(path).then(
-  () => true,
-  (error: NodeJS.ErrnoException) => error.code !== "ENOENT",
-);
 
 test("one file that can't be deleted doesn't stop the rest of a permanent delete", { skip }, async () => {
   const [owner] = await db
