@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
+import { BackupSettings } from "@/components/nimbus/backup-settings";
 import { Page } from "@/components/nimbus/shell";
 import { StorageSettings } from "@/components/nimbus/storage-settings";
 import { Button } from "@/components/ui/button";
@@ -54,6 +55,9 @@ export default function SettingsPage() {
         </Section>
         <Section title={t("storage")}>
           <StorageSettings />
+        </Section>
+        <Section title={t("backup")}>
+          <BackupSettings />
         </Section>
         <Section title={t("account")}>
           <div>

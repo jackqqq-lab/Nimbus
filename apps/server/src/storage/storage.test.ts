@@ -11,13 +11,13 @@ test("copyTree copies all nested files and is safe to repeat", async () => {
   const base = await mkdtemp(join(tmpdir(), "nimbus-"));
   const from = join(base, "a");
   await mkdir(join(from, "2024", "05"), { recursive: true });
-  await writeFile(join(from, "2024", "05", "x.jpg"), "satu");
-  await writeFile(join(from, "y.mp4"), "dua dua");
+  await writeFile(join(from, "2024", "05", "x.jpg"), "one");
+  await writeFile(join(from, "y.mp4"), "two two");
 
   let bytes = 0;
   await copyTree(from, join(base, "b"), (n) => (bytes += n));
-  assert.equal(bytes, 11);
-  assert.equal(await readFile(join(base, "b", "2024", "05", "x.jpg"), "utf8"), "satu");
+  assert.equal(bytes, 10);
+  assert.equal(await readFile(join(base, "b", "2024", "05", "x.jpg"), "utf8"), "one");
 
   await writeFile(join(from, "z.png"), "new");
   await copyTree(from, join(base, "b"));

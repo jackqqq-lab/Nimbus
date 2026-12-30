@@ -94,6 +94,33 @@ export type StorageLocation = {
   job: StorageJob | null;
 };
 
+export type BackupSchedule = "off" | "daily" | "weekly";
+export type BackupSettings = {
+  /** The folder on another drive. Null while the owner hasn't chosen one: backups are optional. */
+  path: string | null;
+  schedule: BackupSchedule;
+  /** Set by "Back up now"; the worker starts a backup when it is newer than the last one. */
+  requestedAt: string | null;
+};
+export type BackupStatus = {
+  running: boolean;
+  startedAt: string | null;
+  finishedAt: string | null;
+  ok: boolean | null;
+  error: string | null;
+  /** Files and bytes in the backup after the last run, and how many of them were copied in that run. */
+  files: number;
+  bytes: number;
+  copied: number;
+  failed: number;
+  progress: { done: number; total: number } | null;
+};
+export type BackupState = {
+  settings: BackupSettings;
+  status: BackupStatus;
+  disk: { free: number; total: number } | null;
+};
+
 export type ImportSource = "icloud" | "folder";
 export type ImportStatus = "queued" | "running" | "done" | "failed" | "cancelled";
 

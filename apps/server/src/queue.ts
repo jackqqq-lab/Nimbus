@@ -1,3 +1,4 @@
+import { availableParallelism } from "node:os";
 import { PgBoss } from "pg-boss";
 
 const PROCESS_ASSET = "process-asset";
@@ -5,9 +6,15 @@ const IMPORT = "import";
 
 type ProcessAssetJob = { assetId: string };
 
+/**
+ * Photos processed at once. A photo mostly waits for the processes it starts (about 4% CPU on 8 cores with 2 at a
+ * time), so half the cores is a good start. More than 6 would only compete for the disk.
+ */
+export const ASSET_CONCURRENCY = Math.max(2, Math.min(6, Math.floor(availableParallelism() / 2)));
+
 export async function startQueue(): Promise<PgBoss> {
   const boss = new PgBoss({ application_name: "nimbus" });
-  boss.on("error", (error) => console.error("Antrian bermasalah:", error));
+  boss.on("error", (error) => console.error("Queue problem:", error));
   await boss.start();
   // `exclusive`: one asset is never processed twice at the same time.
   // `heartbeatSeconds`: a job owned by a dead worker (for example restarted during development) is retried
@@ -39,7 +46,7 @@ export async function clearAssetQueue(boss: PgBoss): Promise<void> {
 export async function workAssets(boss: PgBoss, handle: (assetId: string) => Promise<void>): Promise<void> {
   await boss.work<ProcessAssetJob>(
     PROCESS_ASSET,
-    { batchSize: 1, localConcurrency: 2, pollingIntervalSeconds: 1 },
+    { batchSize: 1, localConcurrency: ASSET_CONCURRENCY, pollingIntervalSeconds: 1 },
     async ([job]) => {
       if (job) await handle(job.data.assetId);
     },

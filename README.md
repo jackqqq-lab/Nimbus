@@ -160,7 +160,11 @@ The model is [buffalo_s](https://huggingface.co/immich-app/buffalo_s). The buffa
 
 ## Backups
 
-The database is backed up every day to `backups/db` inside `DATA_DIR`, and the last seven are kept. Photos and files are not backed up, so copy `DATA_DIR` to another disk regularly.
+The database is dumped every day to `backups/db` next to the library, and the last seven are kept. That protects against mistakes, not against the drive failing.
+
+For that, turn on the optional **Settings > Backup to another drive**. Choose a folder on a different drive and a schedule (daily or weekly), or press **Back up now**. Nimbus writes a `Nimbus-backup` folder there with the database dump and a copy of `library`, `drive` and `drive-trash`. It only adds files and never deletes anything from the backup, and every copied file is checked by SHA-1. Thumbnails, converted videos and iCloud downloads aren't copied because they can be made again. Nothing runs until you choose a folder. A FAT32 drive can't hold files over 4 GB; those are reported as failed.
+
+To prove that a backup works, run `nimbus restore-test` (or `nimbus restore-test E:\Nimbus-backup`). It restores the newest dump into a separate database (`nimbus_restore_check`) and the files into a separate folder, compares row counts and the size and SHA-1 of every file with the live data, prints the result, and deletes both. The live data is only read.
 
 ## Layout
 

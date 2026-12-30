@@ -1,5 +1,6 @@
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
 import type {
+  BackupState,
   Album,
   AnalysisStatus,
   AssetDetail,
@@ -57,6 +58,12 @@ export const mapQuery = queryOptions({ queryKey: ["timeline", "map"], queryFn: (
 export const camerasQuery = queryOptions({
   queryKey: ["timeline", "cameras"],
   queryFn: () => api<string[]>("/library/cameras"),
+});
+
+export const backupQuery = queryOptions({
+  queryKey: ["backup"],
+  queryFn: () => api<BackupState>("/backup"),
+  refetchInterval: (query) => (query.state.data?.status.running || query.state.data?.settings.requestedAt ? 2000 : 30_000),
 });
 
 export const storageLocationQuery = queryOptions({

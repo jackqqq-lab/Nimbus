@@ -18,10 +18,10 @@ export async function processAsset(assetId: string): Promise<void> {
 async function convert(asset: typeof assets.$inferSelect): Promise<void> {
   const assetId = asset.id;
   try {
-    const { kind, exif, width, height, displayP3, ...meta } = await readMetadata(asset.path);
+    const { kind, exif, width, height, displayP3, plain, ...meta } = await readMetadata(asset.path);
     const takenLocal = meta.takenLocal ?? asset.takenLocal;
 
-    const preview = await makeImages(asset.path, { kind, displayP3 }, thumbnailPath(assetId), previewPath(assetId));
+    const preview = await makeImages(asset.path, { kind, displayP3, plain }, thumbnailPath(assetId), previewPath(assetId));
     if (kind === "video") await makeVideo(asset.path, encodedVideoPath(assetId));
 
     // The size in the metadata doesn't account for rotation, while the preview does.

@@ -1,10 +1,9 @@
-import { execFile } from "node:child_process";
-import { mkdir, readdir, rename, rm, stat } from "node:fs/promises";
+import { mkdir, readdir, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { promisify } from "node:util";
 import { lt, notExists, eq } from "drizzle-orm";
 import type { PgBoss } from "pg-boss";
 import { analyzePending } from "../ai/analyze.js";
+import { dumpDatabase, runDueBackup } from "../backup/backup.js";
 import { config } from "../config.js";
 import { db } from "../db/client.js";
 import { faces, people, sharedLinks, users } from "../db/schema.js";
@@ -25,8 +24,7 @@ async function backupDatabase(): Promise<void> {
   await mkdir(config.backupsDir, { recursive: true });
   const target = join(config.backupsDir, `nimbus-${new Date().toISOString().slice(0, 10)}.dump`);
   if (await stat(target).catch(() => null)) return;
-  await promisify(execFile)(config.pgDump, ["--format=custom", `--file=${target}.part`], { windowsHide: true });
-  await rename(`${target}.part`, target);
+  await dumpDatabase(target);
   const old = (await readdir(config.backupsDir))
     .filter((name) => /^nimbus-.*\.dump$/.test(name))
     .sort()
@@ -68,4 +66,6 @@ export function startMaintenance(boss: PgBoss): void {
   repeat("iCloud sync", HOUR, () => syncIcloud(boss));
   repeat("Clean-up", HOUR, cleanUp);
   repeat("Database backup", HOUR, backupDatabase);
+  // Optional: does nothing until the owner chooses a backup folder in Settings.
+  repeat("Backup to another drive", MINUTE, () => runDueBackup());
 }

@@ -1,5 +1,5 @@
-import { execFile } from "node:child_process";
-import { mkdir } from "node:fs/promises";
+import { type ChildProcess, execFile, spawn } from "node:child_process";
+import { mkdir, open } from "node:fs/promises";
 import { dirname } from "node:path";
 import { promisify } from "node:util";
 import type { AssetKind } from "@nimbus/shared";
@@ -14,21 +14,81 @@ const asNumber = (value: unknown) => {
   return value === undefined || value === "" || !Number.isFinite(number) ? null : number;
 };
 
-export async function readMetadata(path: string) {
-  const { stdout } = await run(
-    "exiftool",
-    [
-      "-json", "-n",
-      "-charset", "filename=utf8",
-      "-api", "QuickTimeUTC=1",
-      "-MIMEType", "-ImageWidth", "-ImageHeight", "-Duration", "-ContentIdentifier",
-      "-DateTimeOriginal", "-CreationDate", "-CreateDate",
-      "-Make", "-Model", "-LensModel", "-ISO", "-FNumber", "-ExposureTime", "-FocalLength",
-      "-GPSLatitude", "-GPSLongitude", "-ProfileDescription",
-      path,
-    ],
-    OPTIONS,
+const READY = /\{ready\}\r?\n/;
+const EXIFTOOL_TIMEOUT_MS = 60_000;
+let exiftoolProcess: ChildProcess | undefined;
+let exiftoolQueue: Promise<unknown> = Promise.resolve();
+
+/** While an answer is awaited the process keeps the program alive. Between files it doesn't, so a script can exit. */
+function keepAlive(child: ChildProcess, on: boolean): void {
+  const handles = [child, child.stdin, child.stdout, child.stderr] as ({ ref?: () => void; unref?: () => void } | null)[];
+  for (const handle of handles) (on ? handle?.ref : handle?.unref)?.call(handle);
+}
+
+/**
+ * Starting exiftool costs about 300 ms per file on Windows, as much as everything else in reading a file. One copy is
+ * kept running and given one command at a time. It ends by itself when the worker does, because its input closes.
+ */
+function exiftool(args: string[]): Promise<{ stdout: string; stderr: string }> {
+  const job = exiftoolQueue.then(
+    () =>
+      new Promise<{ stdout: string; stderr: string }>((resolve, reject) => {
+        const child =
+          exiftoolProcess ??
+          (exiftoolProcess = spawn("exiftool", ["-charset", "exiftool=utf8", "-stay_open", "True", "-@", "-"], {
+            windowsHide: true,
+          }));
+        keepAlive(child, true);
+        let stdout = "";
+        let stderr = "";
+        const finish = (error?: Error) => {
+          clearTimeout(timer);
+          keepAlive(child, false);
+          child.stdout?.off("data", onOut);
+          child.stderr?.off("data", onErr);
+          child.off("close", onClose);
+          if (error) {
+            // A process that failed or hung is dropped, so the next file starts a fresh one.
+            if (exiftoolProcess === child) exiftoolProcess = undefined;
+            child.kill();
+            reject(error);
+          } else resolve({ stdout: stdout.replace(READY, ""), stderr });
+        };
+        const onOut = (chunk: Buffer) => {
+          stdout += chunk.toString("utf8");
+          if (READY.test(stdout)) finish();
+        };
+        const onErr = (chunk: Buffer) => (stderr += chunk.toString("utf8"));
+        const onClose = () => finish(new Error(`exiftool stopped: ${stderr.trim()}`));
+        const timer = setTimeout(() => finish(new Error("exiftool didn't answer in time")), EXIFTOOL_TIMEOUT_MS);
+        child.stdout?.on("data", onOut);
+        child.stderr?.on("data", onErr);
+        child.once("close", onClose);
+        child.stdin?.write(`${args.join("\n")}\n-execute\n`);
+      }),
   );
+  exiftoolQueue = job.catch(() => undefined);
+  return job;
+}
+
+/** Ends the kept-alive exiftool. The worker doesn't need this; tests do, so their process can exit. */
+export function closeExiftool(): void {
+  exiftoolProcess?.stdin?.end("-stay_open\nFalse\n");
+  exiftoolProcess = undefined;
+}
+
+export async function readMetadata(path: string) {
+  const { stdout, stderr } = await exiftool([
+    "-json", "-n",
+    "-charset", "filename=utf8",
+    "-api", "QuickTimeUTC=1",
+    "-MIMEType", "-ImageWidth", "-ImageHeight", "-Duration", "-ContentIdentifier",
+    "-DateTimeOriginal", "-CreationDate", "-CreateDate",
+    "-Make", "-Model", "-LensModel", "-ISO", "-FNumber", "-ExposureTime", "-FocalLength",
+    "-GPSLatitude", "-GPSLongitude", "-ProfileDescription",
+    path,
+  ]);
+  if (!stdout.trim()) throw new Error(`exiftool couldn't read ${path}: ${stderr.trim()}`);
   const tags: Record<string, unknown> = JSON.parse(stdout)[0];
 
   const mime = String(tags.MIMEType ?? "");
@@ -50,6 +110,8 @@ export async function readMetadata(path: string) {
     duration: kind === "video" ? asNumber(tags.Duration) : null,
     contentIdentifier: asText(tags.ContentIdentifier),
     displayP3: tags.ProfileDescription === "Display P3",
+    // A plain JPEG, PNG or WebP is one picture in SDR, so ffprobe has nothing to tell us about it.
+    plain: /^image\/(jpeg|png|webp)$/.test(mime),
     exif: {
       make: asText(tags.Make),
       model: asText(tags.Model),
@@ -104,12 +166,12 @@ const P3_TO_SRGB =
 /** Makes a small thumbnail for the grid and a large preview for the viewer. */
 export async function makeImages(
   input: string,
-  { kind, displayP3 }: { kind: AssetKind; displayP3: boolean },
+  { kind, displayP3, plain = false }: { kind: AssetKind; displayP3: boolean; plain?: boolean },
   thumbnail: string,
   preview: string,
 ) {
   await mkdir(dirname(thumbnail), { recursive: true });
-  const info = await probe(input);
+  const info = plain ? {} : await probe(input);
 
   // An iPhone HEIC is made of many tiles. [0:g:0] takes the whole image.
   const source = kind === "photo" && info.stream_groups?.length ? "[0:g:0]" : "[0:v:0]";
@@ -126,8 +188,31 @@ export async function makeImages(
     "-map", "[thumb]", ...webp, "-quality", "78", thumbnail,
   ]);
 
-  const result = (await probe(preview)).streams?.[0];
-  return { width: result?.width ?? 0, height: result?.height ?? 0 };
+  return webpSize(preview);
+}
+
+/** Width and height from a WebP header. Reading 30 bytes is much cheaper than starting ffprobe for the same answer. */
+export async function webpSize(path: string): Promise<{ width: number; height: number }> {
+  const file = await open(path, "r");
+  const head = Buffer.alloc(30);
+  try {
+    await file.read(head, 0, 30, 0);
+  } finally {
+    await file.close();
+  }
+  if (head.toString("latin1", 0, 4) !== "RIFF" || head.toString("latin1", 8, 12) !== "WEBP") throw new Error(`Not a WebP file: ${path}`);
+  switch (head.toString("latin1", 12, 16)) {
+    case "VP8 ":
+      return { width: head.readUInt16LE(26) & 0x3fff, height: head.readUInt16LE(28) & 0x3fff };
+    case "VP8L": {
+      const bits = head.readUInt32LE(21);
+      return { width: (bits & 0x3fff) + 1, height: ((bits >> 14) & 0x3fff) + 1 };
+    }
+    case "VP8X":
+      return { width: head.readUIntLE(24, 3) + 1, height: head.readUIntLE(27, 3) + 1 };
+    default:
+      throw new Error(`Unknown WebP kind in ${path}`);
+  }
 }
 
 /** The most compatible JPEG at the original size, from any format (HEIC, PNG, WebP, ...). */

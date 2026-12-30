@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
@@ -12,7 +12,8 @@ const skip = process.env.PGDATABASE?.endsWith("_test") ? false : "set PGDATABASE
 
 const { db, pool } = await import("../db/client.js");
 const { assets, users } = await import("../db/schema.js");
-const { ingest } = await import("./ingest.js");
+const { ingest, ingestLinked } = await import("./ingest.js");
+const { config } = await import("../config.js");
 const { eq } = await import("drizzle-orm");
 
 after(() => pool.end());
@@ -62,4 +63,20 @@ test("a photo whose file still exists is still treated as a duplicate", { skip }
 
   assert.deepEqual(result, { id, duplicate: true });
   await db.delete(users).where(eq(users.id, ownerId));
+});
+
+test("an iCloud download and its inbox copy share one set of data, so the photo isn't stored twice", { skip }, async () => {
+  const { ownerId } = await seed("other", join(tmpdir(), "nimbus-missing", "b.jpg"));
+  await mkdir(config.icloudDir, { recursive: true });
+  const source = join(config.icloudDir, `${crypto.randomUUID()}.jpg`);
+  await writeFile(source, "linked contents");
+
+  const { id } = await ingestLinked(boss, { ownerId, name: "linked.jpg", takenLocal: "2026-01-01 00:00:00", source: "icloud" }, source);
+
+  const [row] = await db.select().from(assets).where(eq(assets.id, id));
+  assert.equal((await stat(source)).ino, (await stat(row!.path)).ino, "same file on disk");
+  assert.equal((await stat(source)).nlink, 2);
+  await db.delete(users).where(eq(users.id, ownerId));
+  await rm(source, { force: true });
+  await rm(row!.path, { force: true });
 });

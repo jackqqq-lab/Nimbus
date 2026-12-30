@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { markInterruptedBackup } from "../backup/backup.js";
 import { linkExisting } from "../assets/live-photo.js";
 import { db } from "../db/client.js";
 import { assets, importRuns } from "../db/schema.js";
@@ -40,6 +41,7 @@ await db
     finishedAt: new Date(),
   })
   .where(eq(importRuns.status, "running"));
+await markInterruptedBackup();
 await workImports(boss, (runId) => runImport(boss, runId));
 startMaintenance(boss);
 

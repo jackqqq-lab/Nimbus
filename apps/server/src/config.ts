@@ -8,15 +8,15 @@ function required(name: string): string {
 }
 
 /** The PostgreSQL installer on Windows doesn't add its folder to PATH. */
-function findPgDump(): string {
+function findPgTool(name: string): string {
   const root = "C:\\Program Files\\PostgreSQL";
   try {
     const newest = readdirSync(root).sort((a, b) => Number(b) - Number(a))[0];
-    if (newest) return join(root, newest, "bin", "pg_dump.exe");
+    if (newest) return join(root, newest, "bin", `${name}.exe`);
   } catch {
     // Not a regular Windows install, so use the one on PATH.
   }
-  return "pg_dump";
+  return name;
 }
 
 const dataDir = resolve(required("DATA_DIR"));
@@ -53,10 +53,17 @@ export const config = {
   sharePort: Number(process.env.SHARE_PORT) || 3100,
   shareUrl: (process.env.SHARE_URL || "http://localhost:3100").replace(/\/+$/, ""),
   icloudpd: process.env.ICLOUDPD || "icloudpd",
-  pgDump: process.env.PG_DUMP || findPgDump(),
+  pgDump: process.env.PG_DUMP || findPgTool("pg_dump"),
+  pgRestore: process.env.PG_RESTORE || findPgTool("pg_restore"),
   dataDir,
-  inboxDir: join(dataDir, "inbox", "manual"),
-  icloudDir: join(dataDir, "inbox", "icloud"),
+  // These two live next to the library: a hardlink only works within one drive, and without it every iCloud photo
+  // would be stored twice (once downloaded, once in the library).
+  get inboxDir() {
+    return join(storageRoot(), "inbox", "manual");
+  },
+  get icloudDir() {
+    return join(storageRoot(), "inbox", "icloud");
+  },
   watchDir: join(dataDir, "inbox", "watch"),
   icloudSecretsDir: join(dataDir, "secrets", "icloud"),
   get driveDir() {

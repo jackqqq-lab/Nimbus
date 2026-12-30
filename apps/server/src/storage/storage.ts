@@ -5,10 +5,19 @@ import type { StorageJob, StorageLocation } from "@nimbus/shared";
 import { sql } from "drizzle-orm";
 import { config, readStorageFile, storageFile, storageRoot } from "../config.js";
 import { db } from "../db/client.js";
-import { assets } from "../db/schema.js";
+import { assets, importedFiles } from "../db/schema.js";
 
 /** The data folders under one parent folder. The layout is the same at the old and the new location. */
-const FOLDERS = ["library", "thumbs", "encoded-video", "drive", "drive-trash", join("backups", "db")];
+const FOLDERS = [
+  "library",
+  "thumbs",
+  "encoded-video",
+  "drive",
+  "drive-trash",
+  join("backups", "db"),
+  join("inbox", "icloud"),
+  join("inbox", "manual"),
+];
 const foldersIn = (base: string) => FOLDERS.map((name) => join(base, name));
 
 type FileEntry = { path: string; size: number };
@@ -136,6 +145,12 @@ async function run(target: string): Promise<void> {
     .update(assets)
     .set({ path: sql`${join(target, "library")} || substr(${assets.path}, ${old.length + 1})` })
     .where(sql`left(${assets.path}, ${old.length + 1}) = ${old + sep}`);
+  // The downloaded iCloud files moved too, and their "already imported" records are matched by path.
+  const oldInbox = config.icloudDir;
+  await db
+    .update(importedFiles)
+    .set({ path: sql`${join(target, "inbox", "icloud")} || substr(${importedFiles.path}, ${oldInbox.length + 1})` })
+    .where(sql`left(${importedFiles.path}, ${oldInbox.length + 1}) = ${oldInbox + sep}`);
   const leftover = [...(readStorageFile().leftover ?? []), ...from];
   await writeFile(storageFile, JSON.stringify({ root: target, leftover }, null, 2));
   // Waits out the 1-second read cache, so the next request already uses the new location.

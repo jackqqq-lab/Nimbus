@@ -88,6 +88,8 @@ export function Timeline({ days, filter, view, zoom, grid, selected, onToggle, o
       return row?.type === "tiles" ? row.height + GAP : HEADER_HEIGHT;
     },
     overscan: 6,
+    // Rendering inside the scroll event itself blocks scrolling; React batches it just after instead.
+    useFlushSync: false,
     scrollMargin: size.top,
     scrollPaddingStart: TOOLBAR_SPACE,
   });

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Nimbus CLI: start, stop, and install autostart on Windows. No dependencies.
-import { execFileSync, execSync, spawn } from "node:child_process";
+import { execFileSync, execSync, spawn, spawnSync } from "node:child_process";
 import { closeSync, createReadStream, existsSync, mkdirSync, openSync, readFileSync, rmSync, statSync, watchFile, writeFileSync } from "node:fs";
 import net from "node:net";
 import { dirname, join, resolve } from "node:path";
@@ -302,6 +302,7 @@ const COMMANDS = [
   ["setup", "Install packages, build the app, set up the database"],
   ["autostart on|off|status", "Start automatically when you sign in to Windows"],
   ["doctor", "Check Node, .env, ffmpeg, exiftool, PostgreSQL"],
+  ["restore-test [folder]", "Prove a backup works: restore it into a separate database and folder, compare, then delete them"],
   ["menu", "Interactive menu (also shown when `nimbus` runs with no command)"],
   ["help", "Show this help"],
 ];
@@ -317,6 +318,14 @@ function help() {
   out(dim("  nimbus autostart on       # start by itself at every sign-in\n"));
 }
 
+/** Runs apps/server/dist/backup/restore-test.js with the settings from .env. The live data is only read. */
+function restoreTest(folder) {
+  const script = join(ROOT, "apps", "server", "dist", "backup", "restore-test.js");
+  if (!existsSync(script)) return fail("The app isn't built yet. Run `nimbus setup` first.");
+  const result = spawnSync(process.execPath, [`--env-file=${join(ROOT, ".env")}`, script, ...(folder ? [folder] : [])], { cwd: join(ROOT, "apps", "server"), stdio: "inherit" });
+  return result.status ?? 1;
+}
+
 /** An up/down arrow menu. The service status is refreshed each time the menu is redrawn. */
 async function menu() {
   const items = [
@@ -326,7 +335,7 @@ async function menu() {
     ["View the API log", async () => logs("api", false)],
     ["Open in the browser", async () => openBrowser()],
     ["Autostart: turn on or off", async () => autostart(autostartInstalled() ? "off" : "on")],
-    ["Periksa kebutuhan", () => doctor()],
+    ["Check requirements", () => doctor()],
     ["Quit", null],
   ];
   const stdin = process.stdin;
@@ -398,6 +407,8 @@ switch (command) {
   case "doctor":
     await doctor();
     break;
+  case "restore-test":
+    process.exit(restoreTest(rest[0]));
   case undefined:
     if (process.stdin.isTTY && process.stdout.isTTY) await menu();
     else help();
