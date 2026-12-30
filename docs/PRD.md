@@ -1,7 +1,7 @@
 # Nimbus Product Requirements (PRD)
 
 > Last updated: 30 Dec 2026 · Owner: jackqqq · Stage: in development, no stable release
-> Checked against commit `f423503` plus the uncommitted face model change.
+> Checked against commit `9ff92b9` plus the uncommitted backup, restore, worker health and storage changes.
 
 This document says what Nimbus is, what it must do, and what state each part is in. The code decides what exists; this document decides what is wanted. How Nimbus looks is in [`design-system.md`](../design-system.md), and how to run it is in [`README.md`](../README.md).
 
@@ -89,8 +89,9 @@ The code allows exactly one account per installation.
 
 | Feature | Behavior | Status |
 |---|---|---|
-| Grouping | Faces are found and compared on the computer. A person shows once they are in 2 photos or have a name. Two faces are the same person at a cosine similarity of 0.54 or more, measured on LFW | Done, after `npm run models` |
+| Grouping | Faces are found and compared on the computer. A person shows once they are in 2 photos or have a name. Two faces are the same person at a cosine similarity of 0.54 or more, measured on LFW | Done, after pressing **Scan faces** |
 | Editing | Name, merge, move photos to a new person, delete the grouping | Done |
+| Starting | The **Scan faces** button on the People page downloads the models (about 39 MB, once) and starts scanning, so nobody uses a terminal. The button is the user's consent to that one download. After that, new photos are scanned by themselves every 15 seconds. A progress card shows the download and the scan, and toasts say when a scan of 20 or more photos has finished or the download failed | Done |
 | Model | YuNet (MIT) finds faces and 5 landmarks, SFace (Apache 2.0) makes a 128-number vector from the aligned 112x112 face. Both come from OpenCV Zoo, pinned to one commit and checked by SHA-256. License texts are in `THIRD_PARTY_NOTICES.md` | Done |
 | Changing the model | Photos analyzed by another model are analyzed again in the background, newest first, and it continues after a restart. The People page keeps the old groups until all photos are done. Then, in one step, people with a name keep their id and name (matched by the position of the face in the same photo), the old faces are deleted, and the new model is shown. Vectors of different models are never compared | Done |
 | Doubtful matches | When a new group could be two named people, nothing is guessed: faces with an exact match go to their person, the rest stay a group and the People page asks "Is this {name}?" (Yes merges, No drops the question) | Done |
@@ -142,10 +143,15 @@ Accepted types are HEIC, HEIF, JPG, PNG, WebP, GIF, AVIF, TIFF, MOV, MP4, and M4
 
 | Feature | Behavior | Status |
 |---|---|---|
-| Move all data | Copies to another folder or drive first. The old data stays until the owner deletes it | Done |
+| Move all data | Copies to another folder or drive first, then points the records of the library, the unfinished files (`inbox/manual`) and the iCloud downloads at the new place in one step. The old data stays until the owner deletes it. Tested through to deleting the old folders | Done |
 | iCloud and upload inbox beside the library | Lets a download and its library file share the same disk space through a hardlink. Moves with the other data | In progress: see [section 7](#7-known-problems) |
-| Database backup | Daily, the last 7 are kept | Partly: stored on the same drive as the photos |
-| Photo backup to another disk | Automatic copy plus a tested restore | Proposed. Today the user must copy the data by hand |
+| Daily database dump | The last 7 are kept next to the library | Done. Protects against mistakes, not against the disk failing |
+| Backup to another disk | Optional. The owner chooses a folder and a schedule (off, daily, weekly) or presses **Back up now**. Copies the database dump, `library`, `drive`, `drive-trash` and the unfinished originals in `inbox/manual`. The folder must be on a different **physical** disk (a second partition of one disk is refused; a disk Windows can't identify is allowed). Each file is copied to a `.nimbus-part` file, compared by SHA-1 and only then renamed, so a cut-off copy is never taken for a good one. Nothing is ever deleted from the backup. Each backup writes `backup.json` with the original data folder | Done |
+| Check backup | **Check backup** in Settings (or `nimbus backup-verify`) reads every file in the backup, compares it with the original and copies again the ones that differ, because the same size doesn't prove the same contents | Done |
+| A backup cut off by a shutdown | Is tried again at the next start, also when the schedule is Off. A check stays a check | Done |
+| Restore | `nimbus restore <backup> --data <folder> [--database <name>]` restores into a new database and a new or empty data folder, anywhere. It refuses while Nimbus runs, a database that has tables, a folder that isn't empty and a `storage.json` that points elsewhere. It rewrites the paths and writes `storage.json` when the folder differs, then fails if any photo has no file. Guide: [`docs/RESTORE.md`](RESTORE.md) | Done |
+| Restore test | `nimbus restore-test` restores into a throwaway database and folder, compares row counts and file hashes, and fails if any photo or video has no file | Done |
+| Not in a backup | iCloud downloads and login, thumbnails, converted videos, face models, files still in the watch folder. A file in `inbox/manual` that is processing is copied but is not removed from the backup afterwards | Done (limit) |
 
 ### 5.9 Account, settings, and running
 
@@ -198,7 +204,9 @@ The tests were read, not run, when this document was written.
 - **Moving storage breaks hardlinks.** Files are copied one by one, so after a move each iCloud photo in both the inbox and the library takes space twice.
 - **Hidden and Trash are locked only in the web page,** not in the API.
 - **Share links are postponed but still visible and running.**
-- **Backups share a drive with the photos.** One broken disk loses both.
+- **A backup is only as safe as its disk.** Nimbus refuses the same physical disk, but can't tell when Windows hides the disk number (some USB bridges); then the owner must choose a truly separate disk.
+- **The backup keeps staging copies.** The original of a photo that was processing when a backup ran stays in `files/inbox/manual` even after the photo moved to `library`, so that folder can hold duplicates.
+- **The face model change drops people.** A named person whose faces the new model never finds is deleted by clean-up.
 - **Performance with thousands of photos is unmeasured.**
 - **There is no `LICENSE` file,** so others don't yet have permission to reuse or fork the code.
 
@@ -218,7 +226,7 @@ The tests were read, not run, when this document was written.
 | OpenStreetMap Nominatim | The photo's coordinates | Opening the info of a photo that has a location, until the place name is saved |
 | OpenStreetMap tiles | The map area being viewed | Opening the Map |
 | Apple, through `icloudpd` | The iCloud sign-in and download | Only when the user turns on or starts iCloud import |
-| GitHub (OpenCV Zoo) | A model download, no photos | Running `npm run models` |
+| GitHub (OpenCV Zoo) | A model download, no photos | Pressing **Scan faces** (or running `npm run models`) |
 
 ## 9. Quality requirements
 
@@ -252,7 +260,7 @@ The installer, phone access, Linux, and Google sync are wanted later. Their exac
 
 1. Finish moving the iCloud inbox to the library's drive.
 2. Complete one import with a real iCloud account.
-3. Back up photos to another disk and test the restore.
+3. Back up photos to another disk and test the restore. (Done in code and tests; the owner still has to try it with a real second disk.)
 4. Test with 10,000 photos in separate data.
 5. Optimize from those results.
 6. UI/UX.
@@ -282,7 +290,7 @@ The installer, phone access, Linux, and Google sync are wanted later. Their exac
 | Which open source license, and what does "limited" allow? | Needed before others can legally fork |
 | Should "Delete failed items" use the Trash or a password? | It is the one library delete without either |
 | Hide share links and stop their server for now? | They are postponed but still active |
-| Where should photo backups go, and how often? | There is no automatic photo backup |
+| Which second disk will hold the real backup? | The disk this laptop has for D and E is one physical disk, so a backup on E is refused |
 
 ### Where other documents differ from the code or newer decisions
 
@@ -298,5 +306,7 @@ Add the newest change at the top.
 
 | Date | Change |
 |---|---|
+| 30 Dec 2026 | Hardening of backup and storage: backups refuse the same physical disk; copies go through `.nimbus-part` and SHA-1 and **Check backup** / `nimbus backup-verify` finds same-size damage; unfinished originals (`inbox/manual`) are backed up and the restore check fails when a photo has no file; a storage move also updates `inbox/manual` paths; `nimbus start` runs migrations first and `nimbus migrate` exists; the worker writes a heartbeat, `GET /health` reports it and the web shows a warning when the worker is down; exiftool process errors no longer stop the worker; an iCloud file of a permanently deleted photo is deleted when downloaded again (`imported_files.purged_at`, migration 0007); `nimbus restore` and `docs/RESTORE.md`; an interrupted backup is retried even when the schedule is Off. |
+| 30 Dec 2026 | **Scan faces** button, in-app model download with progress and result toasts; no command needed. `POST /people/scan`, `installing` and `installFailed` in the analysis status. |
 | 30 Dec 2026 | Face recognition moved from `buffalo_s` to YuNet and SFace with a resumable re-analysis, name keeping and a confirm step. New `faces.model`, `assets.faces_model`, `person_suggestions` and `THIRD_PARTY_NOTICES.md`. |
 | 30 Dec 2026 | First version, written from the current code and the owner's decisions. |

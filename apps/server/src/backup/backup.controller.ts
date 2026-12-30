@@ -18,7 +18,7 @@ export class BackupController {
   /** Only records the request. The worker is a separate process and starts the backup within a minute. */
   @HttpCode(202)
   @Post("run")
-  run() {
-    return requestBackup();
+  run(@Body("verify") verify: unknown) {
+    return requestBackup(verify === true);
   }
 }

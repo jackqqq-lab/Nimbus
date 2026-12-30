@@ -190,6 +190,8 @@ export const importRuns = pgTable("import_runs", {
 export const importedFiles = pgTable("imported_files", {
   path: text("path").primaryKey(),
   size: bigint("size", { mode: "number" }).notNull(),
+  /** The photo was deleted permanently. If icloudpd downloads the file again, the import deletes it instead of importing it. */
+  purgedAt: timestamp("purged_at", { withTimezone: true }),
 });
 
 export const settings = pgTable("settings", {

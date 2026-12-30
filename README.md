@@ -150,23 +150,21 @@ A ZIP or folder from Apple is read through the Import page. Files placed in the 
 
 ## Face recognition
 
-The People page groups faces on the laptop using a model downloaded once into the `models` folder inside `DATA_DIR`:
-
-```powershell
-npm run models
-```
+The People page groups faces on the laptop. Nothing needs to be installed by hand: open **People** and press **Scan faces**. Nimbus downloads the face models once into the `models` folder inside `DATA_DIR`, and then scans every photo by itself in the background, including new ones. A card in the bottom-right corner shows the progress, and a message tells you when it is done. The only outside request is that one model download.
 
 Two models are downloaded, both from [OpenCV Zoo](https://github.com/opencv/opencv_zoo) and checked against a SHA-256: [YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) finds faces (MIT license) and [SFace](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface) recognizes them (Apache 2.0 license). Their license texts are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-**Upgrading from an older Nimbus that used `buffalo_s`:** run `npm run models` again. Nimbus then analyzes every photo again in the background and can be stopped and restarted at any time. Until that finishes, the People page keeps showing the old groups. Then people you named keep their name, and the old face data is deleted. If Nimbus can't tell which named person a new group is, it asks you on the People page instead of guessing.
+**Upgrading from an older Nimbus that used `buffalo_s`:** press **Scan faces** on the People page. Nimbus then analyzes every photo again in the background and can be stopped and restarted at any time. Until that finishes, the People page keeps showing the old groups. Then people you named keep their name, and the old face data is deleted. If Nimbus can't tell which named person a new group is, it asks you on the People page instead of guessing.
 
 ## Backups
 
 The database is dumped every day to `backups/db` next to the library, and the last seven are kept. That protects against mistakes, not against the drive failing.
 
-For that, turn on the optional **Settings > Backup to another drive**. Choose a folder on a different drive and a schedule (daily or weekly), or press **Back up now**. Nimbus writes a `Nimbus-backup` folder there with the database dump and a copy of `library`, `drive` and `drive-trash`. It only adds files and never deletes anything from the backup, and every copied file is checked by SHA-1. Thumbnails, converted videos and iCloud downloads aren't copied because they can be made again. Nothing runs until you choose a folder. A FAT32 drive can't hold files over 4 GB; those are reported as failed.
+For that, turn on the optional **Settings > Backup to another drive**. Choose a folder on a different drive and a schedule (daily or weekly), or press **Back up now**. The folder must be on a different physical disk (two partitions of one disk are refused). Nimbus writes a `Nimbus-backup` folder there with the database dump and a copy of `library`, `drive`, `drive-trash` and the originals still being processed. Each file is copied under a temporary name, checked by SHA-1 and only then renamed. It only adds files and never deletes anything from the backup. **Check backup** (or `nimbus backup-verify`) also compares the files already there with the originals and copies again any that are damaged. Thumbnails, converted videos and iCloud downloads aren't copied because they can be made again. Nothing runs until you choose a folder. A FAT32 drive can't hold files over 4 GB; those are reported as failed.
 
-To prove that a backup works, run `nimbus restore-test` (or `nimbus restore-test E:\Nimbus-backup`). It restores the newest dump into a separate database (`nimbus_restore_check`) and the files into a separate folder, compares row counts and the size and SHA-1 of every file with the live data, prints the result, and deletes both. The live data is only read.
+To prove that a backup works, run `nimbus restore-test` (or `nimbus restore-test E:\Nimbus-backup`). It restores the newest dump into a separate database (`nimbus_restore_check`) and the files into a separate folder, compares row counts and the size and SHA-1 of every file with the live data, prints the result, and deletes both. The live data is only read, and it fails if any photo or video has no file.
+
+To restore after a disk failure or on a new machine, run `nimbus restore <backup folder> --data <new data folder>`. See [docs/RESTORE.md](docs/RESTORE.md).
 
 ## Layout
 

@@ -4,8 +4,9 @@ import { linkExisting } from "../assets/live-photo.js";
 import { db } from "../db/client.js";
 import { assets, importRuns } from "../db/schema.js";
 import { stopIcloudpd, stopLeftoverIcloudpd } from "../imports/icloud.js";
-import { runImport } from "../imports/run-import.js";
+import { markMissingAsPurged, runImport } from "../imports/run-import.js";
 import { enqueueAsset, startQueue, workAssets, workImports } from "../queue.js";
+import { startHeartbeat } from "./heartbeat.js";
 import { startMaintenance } from "./maintenance.js";
 import { processAsset } from "./process-asset.js";
 
@@ -14,6 +15,7 @@ if (stopLeftoverIcloudpd()) console.log("Stopped an icloudpd left over from the 
 process.on("exit", stopIcloudpd);
 for (const signal of ["SIGINT", "SIGTERM", "SIGBREAK"] as const) process.on(signal, () => process.exit(0));
 
+startHeartbeat();
 const boss = await startQueue();
 
 await workAssets(boss, async (assetId) => {
@@ -42,6 +44,7 @@ await db
   })
   .where(eq(importRuns.status, "running"));
 await markInterruptedBackup();
+await markMissingAsPurged().catch((error) => console.error("Couldn't check the iCloud records:", error));
 await workImports(boss, (runId) => runImport(boss, runId));
 startMaintenance(boss);
 

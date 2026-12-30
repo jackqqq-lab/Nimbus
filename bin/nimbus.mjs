@@ -104,6 +104,14 @@ function built() {
   return existsSync(join(SERVER, "dist", "main.js")) && existsSync(join(ROOT, "apps", "web", ".next", "BUILD_ID"));
 }
 
+/** Brings the database up to date with this version of the code. Returns true when it worked. */
+function migrate({ quiet = false } = {}) {
+  const script = join(SERVER, "dist", "db", "setup.js");
+  if (!existsSync(script)) return fail("The app isn't built yet. Run `nimbus setup` first."), false;
+  const result = spawnSync(process.execPath, [`--env-file=${join(ROOT, ".env")}`, script], { cwd: SERVER, env, stdio: quiet ? ["ignore", "ignore", "inherit"] : "inherit" });
+  return result.status === 0;
+}
+
 async function start({ quiet = false } = {}) {
   const say = quiet ? () => {} : out;
   const wait = (label, check, seconds) => (quiet ? waitFor(check, seconds) : spin(label, () => waitFor(check, seconds)));
@@ -118,6 +126,10 @@ async function start({ quiet = false } = {}) {
   if (!(await portOpen(host, pgPort))) {
     if (!(await wait(`Waiting for PostgreSQL at ${host}:${pgPort}`, () => portOpen(host, pgPort), 90))) return fail(`PostgreSQL isn't answering at ${host}:${pgPort}. Start its service first.`);
   }
+
+  // A new version may need new tables or columns. Starting the services on an old database would break them halfway.
+  say(dim("  Updating the database..."));
+  if (!migrate({ quiet })) return fail("The database couldn't be updated, so Nimbus was not started. Read the message above, fix it, then run: nimbus start");
 
   mkdirSync(LOGS, { recursive: true });
   for (const service of SERVICES) {
@@ -299,9 +311,12 @@ const COMMANDS = [
   ["status", "Show the running services"],
   ["logs <service> [-f]", "Read a log: api, worker, share, web. -f to follow"],
   ["open", "Open Nimbus in the browser"],
+  ["migrate", "Update the database to this version (start does this by itself)"],
   ["setup", "Install packages, build the app, set up the database"],
   ["autostart on|off|status", "Start automatically when you sign in to Windows"],
   ["doctor", "Check Node, .env, ffmpeg, exiftool, PostgreSQL"],
+  ["backup-verify [folder]", "Read every file in the backup, compare it with the original, and copy again any that are damaged"],
+  ["restore <backup> --data <folder>", "Restore a backup into a NEW database and data folder (see docs/RESTORE.md)"],
   ["restore-test [folder]", "Prove a backup works: restore it into a separate database and folder, compare, then delete them"],
   ["menu", "Interactive menu (also shown when `nimbus` runs with no command)"],
   ["help", "Show this help"],
@@ -324,6 +339,20 @@ function restoreTest(folder) {
   if (!existsSync(script)) return fail("The app isn't built yet. Run `nimbus setup` first.");
   const result = spawnSync(process.execPath, [`--env-file=${join(ROOT, ".env")}`, script, ...(folder ? [folder] : [])], { cwd: join(ROOT, "apps", "server"), stdio: "inherit" });
   return result.status ?? 1;
+}
+
+/** Runs a script from apps/server/dist with the settings from .env. Returns its exit code. */
+function runScript(relative, args = []) {
+  const script = join(SERVER, "dist", ...relative.split("/"));
+  if (!existsSync(script)) return fail("The app isn't built yet. Run `nimbus setup` first."), 1;
+  return spawnSync(process.execPath, [`--env-file=${join(ROOT, ".env")}`, script, ...args], { cwd: SERVER, env, stdio: "inherit" }).status ?? 1;
+}
+
+/** Restores a backup into a new database and a new data folder. The live Nimbus must be stopped. */
+async function restore(args) {
+  const running = (await snapshot()).filter((row) => row.up).map((row) => row.service.name);
+  if (running.length) return fail(`Nimbus is running (${running.join(", ")}). Run \`nimbus stop\` first.`), 1;
+  return runScript("backup/restore-cli.js", args);
 }
 
 /** An up/down arrow menu. The service status is refreshed each time the menu is redrawn. */
@@ -401,12 +430,18 @@ switch (command) {
   case "setup":
     setup();
     break;
+  case "migrate":
+    process.exit(migrate() ? 0 : 1);
   case "autostart":
     autostart(rest[0]);
     break;
   case "doctor":
     await doctor();
     break;
+  case "backup-verify":
+    process.exit(runScript("backup/verify-cli.js", rest));
+  case "restore":
+    process.exit(await restore(rest));
   case "restore-test":
     process.exit(restoreTest(rest[0]));
   case undefined:

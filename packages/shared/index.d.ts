@@ -58,7 +58,14 @@ export type Album = { id: string; name: string; count: number; coverId: string |
 /** `faceId` is the face used as its picture. */
 export type Person = { id: string; name: string | null; count: number; faceId: string };
 
-export type AnalysisStatus = { installed: boolean; total: number; done: number };
+export type AnalysisStatus = {
+  installed: boolean;
+  /** The models are being downloaded. */
+  installing: boolean;
+  installFailed: boolean;
+  total: number;
+  done: number;
+};
 
 /** A new group of faces that may be a person who already has a name. */
 export type PersonSuggestion = { id: string; personId: string; candidateId: string; name: string; faceId: string };
@@ -104,6 +111,8 @@ export type BackupSettings = {
   schedule: BackupSchedule;
   /** Set by "Back up now"; the worker starts a backup when it is newer than the last one. */
   requestedAt: string | null;
+  /** The requested run also reads every file already in the backup and compares it with the original. */
+  verify: boolean;
 };
 export type BackupStatus = {
   running: boolean;
@@ -116,6 +125,9 @@ export type BackupStatus = {
   bytes: number;
   copied: number;
   failed: number;
+  /** The last run checked every file already in the backup, and how many of those were wrong and copied again. */
+  verified: boolean;
+  repaired: number;
   progress: { done: number; total: number } | null;
 };
 export type BackupState = {

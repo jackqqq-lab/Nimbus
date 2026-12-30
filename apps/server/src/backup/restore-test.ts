@@ -28,7 +28,9 @@ const report = await restoreCheck({
 console.log(`Dump: ${report.dump}`);
 for (const table of report.tables) console.log(`  ${table.live === table.restored ? "ok  " : "DIFF"} ${table.name}: live ${table.live}, restored ${table.restored}`);
 console.log(`Files: ${report.files.restored} of ${report.files.live} match by size and SHA-1 (${report.files.missing.length} missing, ${report.files.different.length} different).`);
-console.log(`Photos: ${report.assets.withFile} of ${report.assets.inLibrary} library photos have their file in the restored folder.`);
+console.log(`Photos: ${report.assets.withFile} of ${report.assets.total} photos and videos have their original in the restored folder.`);
+for (const path of report.assets.without.slice(0, 10)) console.log(`  NO FILE ${path}`);
+if (report.assets.without.length > 10) console.log(`  ...and ${report.assets.without.length - 10} more`);
 console.log(report.ok ? "RESULT: the backup restores correctly. The test database and folder were deleted." : "RESULT: FAILED. The test database and folder were deleted.");
 await pool.end();
 process.exit(report.ok && result.failed.length === 0 ? 0 : 1);

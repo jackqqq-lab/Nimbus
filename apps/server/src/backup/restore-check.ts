@@ -1,19 +1,19 @@
 import { execFile } from "node:child_process";
 import { cp, mkdir, readdir, rm, stat } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { basename, join, sep } from "node:path";
 import { promisify } from "node:util";
 import pg from "pg";
 import { config } from "../config.js";
 import { listFiles } from "../storage/storage.js";
-import { BACKED_UP_FOLDERS, BACKUP_DIR, sha1 } from "./backup.js";
+import { BACKED_UP_FOLDERS, BACKUP_DIR, sha1, STAGING } from "./backup.js";
 
 export type RestoreReport = {
   dump: string;
   /** Row counts per table in the live database and in the restored one. */
   tables: { name: string; live: number; restored: number }[];
   files: { live: number; restored: number; missing: string[]; different: string[] };
-  /** Photos in the restored database that point into the library, and how many of those have their file in the restored folder. */
-  assets: { total: number; inLibrary: number; withFile: number };
+  /** Every photo and video in the restored database must have its original in the restored folder. `without` names the ones that don't. */
+  assets: { total: number; withFile: number; without: string[] };
   ok: boolean;
 };
 
@@ -35,10 +35,12 @@ export async function restoreCheck(options: {
   restoreRoot: string;
   /** Row counts are compared too by default. Turn off when the live database keeps changing while this runs. */
   strictTables?: boolean;
+  /** Only check the photos of this owner. For tests, where other data shares the database. */
+  ownerId?: string;
   /** Looks at the restored database before it is deleted. */
   inspect?: (restored: pg.Client) => Promise<void>;
 }): Promise<RestoreReport> {
-  const { backup, liveRoot, restoreDatabase, restoreRoot, strictTables = true, inspect } = options;
+  const { backup, liveRoot, restoreDatabase, restoreRoot, strictTables = true, ownerId, inspect } = options;
   const live = process.env.PGDATABASE;
   if (!SAFE_DATABASE.test(restoreDatabase) || restoreDatabase === live)
     throw new Error(`Refusing to use "${restoreDatabase}": a restore check only works on a database ending in _test or _restore_check.`);
@@ -84,22 +86,25 @@ export async function restoreCheck(options: {
       }
     }
 
-    // The restored database still holds the live paths, so they are pointed at the restored folder to be checked.
-    const paths = (await restored.query("select path from assets")).rows.map((row) => row.path as string);
-    const prefix = join(liveRoot, "library");
-    const inLibrary = paths.filter((path) => path.startsWith(prefix));
-    let withFile = 0;
-    for (const path of inLibrary) {
-      if (await stat(join(restoreRoot, "library", path.slice(prefix.length))).catch(() => null)) withFile++;
+    // The restored database still holds the live paths, so each is looked up in the restored folder instead.
+    // A photo that isn't "ready" yet has its original in the staging folder, and one outside both folders has no backup at all.
+    const paths = (await (ownerId ? restored.query("select path from assets where owner_id = $1", [ownerId]) : restored.query("select path from assets"))).rows.map((row) => row.path as string);
+    const homes = [STAGING, "library"].map((folder) => ({ folder, prefix: join(liveRoot, folder) + sep }));
+    const without: string[] = [];
+    for (const path of paths) {
+      const home = homes.find(({ prefix }) => path.startsWith(prefix));
+      const copy = home && (await stat(join(restoreRoot, home.folder, path.slice(home.prefix.length))).catch(() => null));
+      if (!copy) without.push(path);
     }
+    const withFile = paths.length - without.length;
 
     await inspect?.(restored);
     const ok =
       (!strictTables || tables.every((table) => table.live === table.restored)) &&
       files.missing.length === 0 &&
       files.different.length === 0 &&
-      withFile === inLibrary.length;
-    return { dump, tables, files, assets: { total: paths.length, inLibrary: inLibrary.length, withFile }, ok };
+      without.length === 0;
+    return { dump, tables, files, assets: { total: paths.length, withFile, without }, ok };
   } finally {
     await Promise.allSettled([liveClient.end(), restored.end()]);
     await admin.query(`drop database if exists "${restoreDatabase}" with (force)`).catch(() => undefined);

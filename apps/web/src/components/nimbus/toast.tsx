@@ -30,7 +30,7 @@ type CardProps = {
   /** 0 to 100. `null` means the process is running but its remainder isn't known. Without this there is no bar. */
   progress?: number | null;
   action?: ToastAction;
-  /** Tombol tutup. */
+  /** The close button. */
   onClose?: () => void;
   /** Countdown: the bar shrinks over `ms`, then the card disappears via `onDone`. Pauses while the pointer is over the card. */
   countdown?: { ms: number; onDone: () => void };

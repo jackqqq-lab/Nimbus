@@ -24,6 +24,7 @@ import { assets, faces, people, personSuggestions } from "../db/schema.js";
 import { readIds, readText } from "../http.js";
 import { cropFace } from "../worker/tools.js";
 import { activeFaceModel } from "./active.js";
+import { installModels, installState } from "./install.js";
 import { FACE_MODEL, modelsInstalled } from "./models.js";
 
 /** A person who appears in only one photo is usually a passer-by. */
@@ -72,7 +73,14 @@ export class PeopleController {
       .select({ total: count(), done: sql<number>`count(*) filter (where ${assets.facesModel} = ${FACE_MODEL})`.mapWith(Number) })
       .from(assets)
       .where(filterAssets(user.id, { view: "all" }));
-    return { installed: modelsInstalled(), ...row! };
+    return { installed: modelsInstalled(), ...installState(), ...row! };
+  }
+
+  /** The Scan faces button: downloads the models if they are missing. Photos are then analyzed in the background by the worker. */
+  @HttpCode(204)
+  @Post("scan")
+  scan() {
+    installModels();
   }
 
   /** New groups that might be a person who already has a name. The user decides. */

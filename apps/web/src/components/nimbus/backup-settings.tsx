@@ -30,7 +30,10 @@ export function BackupSettings() {
     mutationFn: (body: { path: string | null; schedule: BackupSchedule }) => sendJson<void>("PUT", "/backup", body),
     onSuccess: refresh,
   });
-  const run = useMutation({ mutationFn: () => api<void>("/backup/run", { method: "POST" }), onSuccess: refresh });
+  const run = useMutation({
+    mutationFn: (verify: boolean) => sendJson<void>("POST", "/backup/run", { verify }),
+    onSuccess: refresh,
+  });
 
   if (!data)
     return (
@@ -62,11 +65,17 @@ export function BackupSettings() {
             options={SCHEDULES.map((value) => ({ value, label: t(`backup_${value}`) }))}
             onChange={(schedule) => save.mutate({ path: settings.path, schedule })}
           />
-          <Button variant="primary" disabled={busy || run.isPending} onClick={() => run.mutate()}>
-            {t("backupNow")}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={busy || run.isPending} title={t("backupVerifyHint")} onClick={() => run.mutate(true)}>
+              {t("backupVerify")}
+            </Button>
+            <Button variant="primary" disabled={busy || run.isPending} onClick={() => run.mutate(false)}>
+              {t("backupNow")}
+            </Button>
+          </div>
         </div>
       )}
+      {settings.path && <p className="text-caption text-text-muted">{t("backupVerifyHint")}</p>}
       {save.isError && <ErrorText>{save.error instanceof ApiError && save.error.detail ? save.error.detail : common("failed")}</ErrorText>}
       {status.running && status.progress && (
         <p role="status" className="text-small tabular-nums">
@@ -81,7 +90,13 @@ export function BackupSettings() {
           role="status"
           className={`rounded-sm px-3 py-2 text-small ${status.ok ? "bg-accent-soft text-accent-text" : "bg-danger-soft text-danger-text"}`}
         >
-          {status.ok
+          {status.ok && status.verified
+            ? t("backupVerified", {
+                date: format.dateTime(new Date(status.finishedAt), { dateStyle: "medium", timeStyle: "short" }),
+                files: status.files,
+                repaired: status.repaired,
+              })
+            : status.ok
             ? t("backupOk", {
                 date: format.dateTime(new Date(status.finishedAt), { dateStyle: "medium", timeStyle: "short" }),
                 files: status.files,

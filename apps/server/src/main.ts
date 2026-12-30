@@ -11,6 +11,7 @@ import { DriveController } from "./drive/drive.controller.js";
 import { PeopleController } from "./ai/people.controller.js";
 import { SharesController } from "./share/shares.controller.js";
 import { BackupController } from "./backup/backup.controller.js";
+import { HealthController } from "./health.controller.js";
 import { StorageController } from "./storage/storage.controller.js";
 import { SystemController } from "./system/system.controller.js";
 import { AuthController } from "./auth/auth.controller.js";
@@ -32,6 +33,7 @@ import { proxyWebSockets, webProxy } from "./web-proxy.js";
     PeopleController,
     StorageController,
     BackupController,
+    HealthController,
     SystemController,
   ],
   providers: [

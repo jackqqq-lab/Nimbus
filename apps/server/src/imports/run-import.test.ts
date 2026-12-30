@@ -67,3 +67,44 @@ test("retry tries again after a failure and gives up with the last error", async
   );
   assert.equal(calls, 3);
 });
+
+test("an iCloud file of a permanently deleted photo is deleted when it is downloaded again; other files are untouched", { skip: process.env.PGDATABASE?.endsWith("_test") ? false : "set PGDATABASE=nimbus_test" }, async () => {
+  const { db, pool } = await import("../db/client.js");
+  const { importedFiles } = await import("../db/schema.js");
+  const { scanIcloud, markMissingAsPurged } = await import("./run-import.js");
+  const { eq, inArray } = await import("drizzle-orm");
+  const folder = await mkdtemp(join(tmpdir(), "nimbus-icloud-"));
+  const file = (name: string, text: string) => writeFile(join(folder, name), text).then(() => join(folder, name));
+  const purged = await file("PURGED.HEIC", "12345");
+  const kept = await file("KEPT.HEIC", "12345");
+  const changed = await file("CHANGED.HEIC", "123456789"); // same path as a purged record, but a different size: a new photo
+  const fresh = await file("FRESH.HEIC", "1");
+  const counted: string[] = [];
+  const counter = { signal: new AbortController().signal, count: async (name: string) => (counted.push(name), true) };
+  const paths = [purged, kept, changed, fresh, join(folder, "GONE.HEIC")];
+  try {
+    await db.insert(importedFiles).values([
+      { path: purged, size: 5, purgedAt: new Date() },
+      { path: kept, size: 5 },
+      { path: changed, size: 5, purgedAt: new Date() },
+      { path: join(folder, "GONE.HEIC"), size: 5 }, // a record from before purged_at existed, whose file is gone
+    ]);
+    await scanIcloud({} as never, "owner", counter as never, folder);
+    assert.equal(await exists(purged), false, "the re-downloaded file is deleted");
+    assert.equal(await exists(kept), true);
+    assert.deepEqual(counted.sort(), ["CHANGED.HEIC", "FRESH.HEIC"], "only new files are imported, never the purged one");
+
+    const [gone] = await db.select().from(importedFiles).where(eq(importedFiles.path, join(folder, "GONE.HEIC")));
+    assert.equal(gone!.purgedAt, null);
+    const { config } = await import("../config.js");
+    await mkdir(config.icloudDir, { recursive: true });
+    await markMissingAsPurged();
+    const [after] = await db.select().from(importedFiles).where(eq(importedFiles.path, join(folder, "GONE.HEIC")));
+    assert.notEqual(after!.purgedAt, null, "a record without a file counts as purged");
+    const [still] = await db.select().from(importedFiles).where(eq(importedFiles.path, kept));
+    assert.equal(still!.purgedAt, null, "a record with a file doesn't");
+  } finally {
+    await db.delete(importedFiles).where(inArray(importedFiles.path, paths));
+    await pool.end();
+  }
+});

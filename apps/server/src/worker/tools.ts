@@ -25,6 +25,31 @@ function keepAlive(child: ChildProcess, on: boolean): void {
   for (const handle of handles) (on ? handle?.ref : handle?.unref)?.call(handle);
 }
 
+/** Fails the file being read right now. Set while an answer is awaited. */
+let current: { child: ChildProcess; fail: (error: Error) => void } | null = null;
+
+/** Starts exiftool. Every way it can fail is handled here: an unhandled "error" event would stop the whole worker. */
+function startExiftool(): ChildProcess {
+  const child = spawn("exiftool", ["-charset", "exiftool=utf8", "-stay_open", "True", "-@", "-"], { windowsHide: true });
+  const drop = (error: Error) => {
+    if (exiftoolProcess === child) exiftoolProcess = undefined;
+    child.kill();
+    // Only the file read on THIS process fails. A late error of a dropped process must not fail the next file.
+    if (current?.child === child) current.fail(error);
+  };
+  child.on("error", (error) => drop(new Error(`exiftool couldn't run: ${error.message}`))); // not installed, or couldn't start
+  child.stdin.on("error", (error) => drop(new Error(`exiftool stopped listening: ${error.message}`))); // it died while we were writing (EPIPE)
+  child.stdout.on("error", drop);
+  child.stderr.on("error", drop);
+  child.on("close", () => {
+    if (exiftoolProcess === child) exiftoolProcess = undefined;
+  });
+  return child;
+}
+
+/** For tests: the running exiftool, to be killed. */
+export const runningExiftool = () => exiftoolProcess;
+
 /**
  * Starting exiftool costs about 300 ms per file on Windows, as much as everything else in reading a file. One copy is
  * kept running and given one command at a time. It ends by itself when the worker does, because its input closes.
@@ -33,16 +58,13 @@ function exiftool(args: string[]): Promise<{ stdout: string; stderr: string }> {
   const job = exiftoolQueue.then(
     () =>
       new Promise<{ stdout: string; stderr: string }>((resolve, reject) => {
-        const child =
-          exiftoolProcess ??
-          (exiftoolProcess = spawn("exiftool", ["-charset", "exiftool=utf8", "-stay_open", "True", "-@", "-"], {
-            windowsHide: true,
-          }));
+        const child = exiftoolProcess ?? (exiftoolProcess = startExiftool());
         keepAlive(child, true);
         let stdout = "";
         let stderr = "";
         const finish = (error?: Error) => {
           clearTimeout(timer);
+          if (current?.child === child) current = null;
           keepAlive(child, false);
           child.stdout?.off("data", onOut);
           child.stderr?.off("data", onErr);
@@ -61,6 +83,7 @@ function exiftool(args: string[]): Promise<{ stdout: string; stderr: string }> {
         const onErr = (chunk: Buffer) => (stderr += chunk.toString("utf8"));
         const onClose = () => finish(new Error(`exiftool stopped: ${stderr.trim()}`));
         const timer = setTimeout(() => finish(new Error("exiftool didn't answer in time")), EXIFTOOL_TIMEOUT_MS);
+        current = { child, fail: finish };
         child.stdout?.on("data", onOut);
         child.stderr?.on("data", onErr);
         child.once("close", onClose);

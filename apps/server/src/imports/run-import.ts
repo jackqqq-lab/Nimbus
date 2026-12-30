@@ -5,7 +5,7 @@ import type { Readable } from "node:stream";
 import { text } from "node:stream/consumers";
 import { promisify } from "node:util";
 import type { UploadResult } from "@nimbus/shared";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { PgBoss } from "pg-boss";
 import yauzl from "yauzl";
 import { kindFromName } from "../assets/files.js";
@@ -143,28 +143,55 @@ async function importFolder(boss: PgBoss, run: Run, counter: Counter): Promise<v
   }
 }
 
+/**
+ * Imports what icloudpd has downloaded. A file of a photo that was deleted permanently comes back when icloudpd
+ * downloads it again (it only knows the iCloud side), so it is deleted here and never imported again.
+ */
+export async function scanIcloud(
+  boss: PgBoss,
+  ownerId: string,
+  counter: { signal: AbortSignal; count: Counter["count"] },
+  folder = config.icloudDir,
+): Promise<void> {
+  for await (const path of walk(folder)) {
+    counter.signal.throwIfAborted();
+    const name = basename(path);
+    if (!kindFromName(name) || isEditedCopy(name)) continue;
+    const { size, mtime } = await stat(path);
+    const [known] = await db.select().from(importedFiles).where(eq(importedFiles.path, path));
+    if (known?.purgedAt && known.size === size) {
+      await rm(path, { force: true }).catch((error) => console.error(`File couldn't be deleted, left on disk: ${path}`, error));
+      continue;
+    }
+    if (known?.size === size && !known.purgedAt) continue;
+    const ok = await counter.count(name, () =>
+      ingestLinked(boss, { ownerId, name, takenLocal: toLocalTime(mtime), source: "icloud" }, path),
+    );
+    if (ok)
+      await db
+        .insert(importedFiles)
+        .values({ path, size })
+        .onConflictDoUpdate({ target: importedFiles.path, set: { size, purgedAt: null } });
+  }
+}
+
+/** Records made before `purged_at` existed: a record whose file is gone is a deleted photo. */
+export async function markMissingAsPurged(): Promise<number> {
+  if (!(await stat(config.icloudDir).catch(() => null))) return 0; // the disk may be missing, which says nothing about the files
+  let marked = 0;
+  for (const { path } of await db.select({ path: importedFiles.path }).from(importedFiles).where(isNull(importedFiles.purgedAt))) {
+    if (await stat(path).catch(() => null)) continue;
+    await db.update(importedFiles).set({ purgedAt: new Date() }).where(eq(importedFiles.path, path));
+    marked++;
+  }
+  return marked;
+}
+
 async function importIcloud(boss: PgBoss, run: Run, counter: Counter): Promise<void> {
   const { username } = await readIcloudSettings();
   if (!username) throw new ImportError("The Apple email hasn't been filled in.");
 
-  const scan = async () => {
-    for await (const path of walk(config.icloudDir)) {
-      counter.signal.throwIfAborted();
-      const name = basename(path);
-      if (!kindFromName(name) || isEditedCopy(name)) continue;
-      const { size, mtime } = await stat(path);
-      const [known] = await db.select().from(importedFiles).where(eq(importedFiles.path, path));
-      if (known?.size === size) continue;
-      const ok = await counter.count(name, () =>
-        ingestLinked(boss, { ownerId: run.ownerId, name, takenLocal: toLocalTime(mtime), source: "icloud" }, path),
-      );
-      if (ok)
-        await db
-          .insert(importedFiles)
-          .values({ path, size })
-          .onConflictDoUpdate({ target: importedFiles.path, set: { size } });
-    }
-  };
+  const scan = () => scanIcloud(boss, run.ownerId, counter);
 
   // The first download can take hours, so what has finished is imported while it goes.
   let outcome: { error?: unknown } | undefined;

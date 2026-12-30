@@ -42,6 +42,12 @@ export const albumsQuery = queryOptions({ queryKey: ["timeline", "albums"], quer
 
 export const peopleQuery = queryOptions({ queryKey: ["timeline", "people"], queryFn: () => api<Person[]>("/people") });
 
+export const healthQuery = queryOptions({
+  queryKey: ["health"],
+  queryFn: () => api<{ worker: boolean }>("/health"),
+  refetchInterval: 15_000,
+});
+
 export const suggestionsQuery = queryOptions({
   queryKey: ["people", "suggestions"],
   queryFn: () => api<PersonSuggestion[]>("/people/suggestions"),
@@ -50,7 +56,7 @@ export const suggestionsQuery = queryOptions({
 export const analysisQuery = queryOptions({
   queryKey: ["analysis"],
   queryFn: () => api<AnalysisStatus>("/people/status"),
-  refetchInterval: ({ state: { data } }) => (data?.installed && data.done < data.total ? 3000 : 30_000),
+  refetchInterval: ({ state: { data } }) => (data?.installing || (data?.installed && data.done < data.total) ? 3000 : 30_000),
 });
 
 export const memoriesQuery = (today: string) =>

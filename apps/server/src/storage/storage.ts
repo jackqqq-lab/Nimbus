@@ -2,7 +2,8 @@ import { copyFile, mkdir, readdir, rm, stat, statfs, writeFile } from "node:fs/p
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { BadRequestException, ConflictException } from "@nestjs/common";
 import type { StorageJob, StorageLocation } from "@nimbus/shared";
-import { sql } from "drizzle-orm";
+import { type AnyColumn, sql } from "drizzle-orm";
+import type { PgTable } from "drizzle-orm/pg-core";
 import { config, readStorageFile, storageFile, storageRoot } from "../config.js";
 import { db } from "../db/client.js";
 import { assets, importedFiles } from "../db/schema.js";
@@ -129,6 +130,16 @@ export async function startMove(input: unknown): Promise<void> {
   });
 }
 
+type Executor = Pick<typeof db, "update">;
+
+/** Points every path under `from` at the same place under `to`. Matched with `left()`, because LIKE treats a backslash as an escape. */
+export async function rewritePathPrefix(executor: Executor, table: PgTable, column: AnyColumn, from: string, to: string): Promise<void> {
+  await executor
+    .update(table)
+    .set({ [column.name]: sql`${to} || substr(${column}, ${from.length + 1})` } as never)
+    .where(sql`left(${column}, ${from.length + 1}) = ${from + sep}`);
+}
+
 async function run(target: string): Promise<void> {
   const current = storageRoot();
   const from = foldersIn(current);
@@ -140,17 +151,12 @@ async function run(target: string): Promise<void> {
       await copyTree(source, to[index]!, pass === 0 ? (bytes) => (state.copied += bytes) : undefined);
     }
   }
-  const old = config.libraryDir;
-  await db
-    .update(assets)
-    .set({ path: sql`${join(target, "library")} || substr(${assets.path}, ${old.length + 1})` })
-    .where(sql`left(${assets.path}, ${old.length + 1}) = ${old + sep}`);
-  // The downloaded iCloud files moved too, and their "already imported" records are matched by path.
-  const oldInbox = config.icloudDir;
-  await db
-    .update(importedFiles)
-    .set({ path: sql`${join(target, "inbox", "icloud")} || substr(${importedFiles.path}, ${oldInbox.length + 1})` })
-    .where(sql`left(${importedFiles.path}, ${oldInbox.length + 1}) = ${oldInbox + sep}`);
+  // The photos, the files that aren't ready yet (or failed), and the iCloud downloads moved, so their records follow in one step.
+  await db.transaction(async (tx) => {
+    await rewritePathPrefix(tx, assets, assets.path, config.libraryDir, join(target, "library"));
+    await rewritePathPrefix(tx, assets, assets.path, config.inboxDir, join(target, "inbox", "manual"));
+    await rewritePathPrefix(tx, importedFiles, importedFiles.path, config.icloudDir, join(target, "inbox", "icloud"));
+  });
   const leftover = [...(readStorageFile().leftover ?? []), ...from];
   await writeFile(storageFile, JSON.stringify({ root: target, leftover }, null, 2));
   // Waits out the 1-second read cache, so the next request already uses the new location.
