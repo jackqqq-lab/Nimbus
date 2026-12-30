@@ -88,7 +88,7 @@ Visual changes are logged in [`design-system.md`](design-system.md).
 | Server | NestJS with Express, Drizzle ORM, pg-boss for the processing queue |
 | Database | PostgreSQL |
 | Media | ExifTool and ffmpeg |
-| Faces | onnxruntime-node with the buffalo_s model |
+| Faces | onnxruntime-node with the YuNet and SFace models |
 | Network | Tailscale for phone access and Funnel for share links |
 
 ## Requirements
@@ -156,7 +156,9 @@ The People page groups faces on the laptop using a model downloaded once into th
 npm run models
 ```
 
-The model is [buffalo_s](https://huggingface.co/immich-app/buffalo_s). The buffalo_s license is for non-commercial use only.
+Two models are downloaded, both from [OpenCV Zoo](https://github.com/opencv/opencv_zoo) and checked against a SHA-256: [YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) finds faces (MIT license) and [SFace](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface) recognizes them (Apache 2.0 license). Their license texts are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+**Upgrading from an older Nimbus that used `buffalo_s`:** run `npm run models` again. Nimbus then analyzes every photo again in the background and can be stopped and restarted at any time. Until that finishes, the People page keeps showing the old groups. Then people you named keep their name, and the old face data is deleted. If Nimbus can't tell which named person a new group is, it asks you on the People page instead of guessing.
 
 ## Backups
 

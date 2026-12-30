@@ -1,7 +1,7 @@
 # Nimbus Product Requirements (PRD)
 
 > Last updated: 30 Dec 2026 · Owner: jackqqq · Stage: in development, no stable release
-> Checked against commit `9216d3b` plus the uncommitted changes in `config.ts` and `storage.ts`.
+> Checked against commit `f423503` plus the uncommitted face model change.
 
 This document says what Nimbus is, what it must do, and what state each part is in. The code decides what exists; this document decides what is wanted. How Nimbus looks is in [`design-system.md`](../design-system.md), and how to run it is in [`README.md`](../README.md).
 
@@ -89,10 +89,12 @@ The code allows exactly one account per installation.
 
 | Feature | Behavior | Status |
 |---|---|---|
-| Grouping | Faces are found and compared on the computer. A person shows once they are in 2 photos or have a name | Done, after `npm run models` |
+| Grouping | Faces are found and compared on the computer. A person shows once they are in 2 photos or have a name. Two faces are the same person at a cosine similarity of 0.54 or more, measured on LFW | Done, after `npm run models` |
 | Editing | Name, merge, move photos to a new person, delete the grouping | Done |
-| Model | `buffalo_s`, licensed for non-commercial use only | Partly: the license needs a decision before a public release |
-| Replacement model | YuNet for detection and SFace for recognition. Check both licenses before choosing | Proposed |
+| Model | YuNet (MIT) finds faces and 5 landmarks, SFace (Apache 2.0) makes a 128-number vector from the aligned 112x112 face. Both come from OpenCV Zoo, pinned to one commit and checked by SHA-256. License texts are in `THIRD_PARTY_NOTICES.md` | Done |
+| Changing the model | Photos analyzed by another model are analyzed again in the background, newest first, and it continues after a restart. The People page keeps the old groups until all photos are done. Then, in one step, people with a name keep their id and name (matched by the position of the face in the same photo), the old faces are deleted, and the new model is shown. Vectors of different models are never compared | Done |
+| Doubtful matches | When a new group could be two named people, nothing is guessed: faces with an exact match go to their person, the rest stay a group and the People page asks "Is this {name}?" (Yes merges, No drops the question) | Done |
+| Not kept | A name is kept only if the new model finds at least one face of that person. Merges and splits of unnamed people are not recorded, so unnamed groups are made again from scratch | Known limit |
 
 ### 5.4 Trash and permanent deletion
 
@@ -216,7 +218,7 @@ The tests were read, not run, when this document was written.
 | OpenStreetMap Nominatim | The photo's coordinates | Opening the info of a photo that has a location, until the place name is saved |
 | OpenStreetMap tiles | The map area being viewed | Opening the Map |
 | Apple, through `icloudpd` | The iCloud sign-in and download | Only when the user turns on or starts iCloud import |
-| Hugging Face | A model download, no photos | Running `npm run models` |
+| GitHub (OpenCV Zoo) | A model download, no photos | Running `npm run models` |
 
 ## 9. Quality requirements
 
@@ -270,6 +272,7 @@ The installer, phone access, Linux, and Google sync are wanted later. Their exac
 | 30 Dec 2026 | Limited open source, Windows then Linux | Others can report, fix, and host it themselves |
 | 30 Dec 2026 | Drive stays | File Explorer gets hard to use with 1,000+ photos and videos, and isn't reachable from anywhere |
 | 30 Dec 2026 | Interface and project documents in English | Owner's request, recorded in `design-system.md` |
+| 30 Dec 2026 | Face models: YuNet and SFace replace `buffalo_s` | `buffalo_s` is for non-commercial use only; YuNet is MIT and SFace is Apache 2.0 |
 | 20 Dec 2026 | Photo search removed, face recognition stays | Photos are filtered by type, search is only for files |
 
 ### Open
@@ -277,7 +280,6 @@ The installer, phone access, Linux, and Google sync are wanted later. Their exac
 | Question | Why it matters |
 |---|---|
 | Which open source license, and what does "limited" allow? | Needed before others can legally fork |
-| Keep `buffalo_s` or replace it? | Its license is for non-commercial use only |
 | Should "Delete failed items" use the Trash or a password? | It is the one library delete without either |
 | Hide share links and stop their server for now? | They are postponed but still active |
 | Where should photo backups go, and how often? | There is no automatic photo backup |
@@ -296,4 +298,5 @@ Add the newest change at the top.
 
 | Date | Change |
 |---|---|
+| 30 Dec 2026 | Face recognition moved from `buffalo_s` to YuNet and SFace with a resumable re-analysis, name keeping and a confirm step. New `faces.model`, `assets.faces_model`, `person_suggestions` and `THIRD_PARTY_NOTICES.md`. |
 | 30 Dec 2026 | First version, written from the current code and the owner's decisions. |

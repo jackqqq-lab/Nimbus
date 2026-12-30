@@ -2,18 +2,24 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { config } from "../config.js";
 
-const BUFFALO = "https://huggingface.co/immich-app/buffalo_s/resolve/0ff1751885575e62e084dff70549ce24a11fa5dc";
+// OpenCV Zoo, pinned to one commit. The files are in Git LFS, so they are served from media.githubusercontent.com.
+const ZOO = "https://media.githubusercontent.com/media/opencv/opencv_zoo/eb9f4f2d4b79b58e5513b5d25d5f0243a8357bf4/models";
+
+/** Written on every face and photo it analyzed, so vectors of different models are never mixed. */
+export const FACE_MODEL = "yunet-sface";
 
 export const MODELS = {
+  // YuNet, MIT license. Input 640x640.
   faceDetection: {
-    file: "buffalo_s/detection.onnx",
-    url: `${BUFFALO}/detection/model.onnx`,
-    sha256: "5e4447f50245bbd7966bd6c0fa52938c61474a04ec7def48753668a9d8b4ea3a",
+    file: "opencv/yunet.onnx",
+    url: `${ZOO}/face_detection_yunet/face_detection_yunet_2023mar.onnx`,
+    sha256: "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
   },
+  // SFace, Apache 2.0 license. Aligned 112x112 face in, 128 numbers out.
   faceRecognition: {
-    file: "buffalo_s/recognition.onnx",
-    url: `${BUFFALO}/recognition/model.onnx`,
-    sha256: "9cc6e4a75f0e2bf0b1aed94578f144d15175f357bdc05e815e5c4a02b319eb4f",
+    file: "opencv/sface.onnx",
+    url: `${ZOO}/face_recognition_sface/face_recognition_sface_2021dec.onnx`,
+    sha256: "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79",
   },
 };
 
@@ -27,10 +33,8 @@ export async function openModel(name: keyof typeof MODELS) {
   const { InferenceSession, Tensor } = await import("onnxruntime-node");
   const session = await InferenceSession.create(modelPath(name), { intraOpNumThreads: 4, logSeverityLevel: 3 });
   return {
-    async run(data: Float32Array | BigInt64Array, shape: number[]) {
-      const input =
-        data instanceof Float32Array ? new Tensor("float32", data, shape) : new Tensor("int64", data, shape);
-      return session.run({ [session.inputNames[0]!]: input });
+    async run(data: Float32Array, shape: number[]) {
+      return session.run({ [session.inputNames[0]!]: new Tensor("float32", data, shape) });
     },
     close: () => session.release(),
   };

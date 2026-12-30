@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AnalysisNotice } from "@/components/nimbus/analysis-notice";
 import { EditableName } from "@/components/nimbus/inline-name";
+import { PersonSuggestions } from "@/components/nimbus/person-suggestions";
 import { LoadError } from "@/components/nimbus/load-error";
 import { PersonMergeDialog } from "@/components/nimbus/person-merge";
 import { type MenuItem, type Point, PopupMenu } from "@/components/nimbus/popup-menu";
@@ -31,6 +32,7 @@ export default function PeoplePage() {
   return (
     <Page title={t("nav.people")}>
       <AnalysisNotice />
+      <PersonSuggestions />
       {people.isError && !people.data && <LoadError onRetry={() => people.refetch()} />}
       {people.data?.length === 0 && analysis?.installed && (
         <EmptyState icon={UserRound} title={t("empty.titles.people")}>

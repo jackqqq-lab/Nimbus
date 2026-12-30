@@ -11,6 +11,7 @@ import type {
   ImportRun,
   MapPoint,
   Person,
+  PersonSuggestion,
   Memory,
   ProcessingStatus,
   SharedLink,
@@ -40,6 +41,11 @@ export const monthQuery = (filter: string, month: string) =>
 export const albumsQuery = queryOptions({ queryKey: ["timeline", "albums"], queryFn: () => api<Album[]>("/albums") });
 
 export const peopleQuery = queryOptions({ queryKey: ["timeline", "people"], queryFn: () => api<Person[]>("/people") });
+
+export const suggestionsQuery = queryOptions({
+  queryKey: ["people", "suggestions"],
+  queryFn: () => api<PersonSuggestion[]>("/people/suggestions"),
+});
 
 export const analysisQuery = queryOptions({
   queryKey: ["analysis"],

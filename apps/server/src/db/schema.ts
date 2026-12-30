@@ -73,6 +73,8 @@ export const assets = pgTable(
     source: text("source").notNull().default("upload"),
     // Set after the photo's contents and faces have been read by the AI model.
     analyzedAt: timestamp("analyzed_at", { withTimezone: true }),
+    // The face model that did it. null: the first model (buffalo_s), from before this was recorded.
+    facesModel: text("faces_model"),
     createdAt: createdAt(),
   },
   (t) => [
@@ -124,9 +126,26 @@ export const faces = pgTable(
     width: real("width").notNull(),
     height: real("height").notNull(),
     score: real("score").notNull(),
+    // Which model made the vector. Vectors of different models are never compared.
+    model: text("model").notNull().default("buffalo_s"),
     embedding: bytea("embedding").notNull(),
   },
   (t) => [index("faces_asset").on(t.assetId), index("faces_person").on(t.personId)],
+);
+
+/** After a model change: "this new group may be that named person", waiting for the user to confirm. */
+export const personSuggestions = pgTable(
+  "person_suggestions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    personId: uuid("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    candidateId: uuid("candidate_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+  },
+  (t) => [unique("person_suggestions_pair").on(t.personId, t.candidateId)],
 );
 
 export const albums = pgTable("albums", {

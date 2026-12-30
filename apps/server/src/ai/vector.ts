@@ -16,6 +16,8 @@ export const unpack = (bytes: Buffer): Float32Array =>
 
 /** The similarity of two vectors that already have length 1. */
 export function similarity(a: Float32Array, b: Float32Array): number {
+  // Vectors of different models mean nothing together, so a mix-up fails loudly instead of ranking wrongly.
+  if (a.length !== b.length) throw new Error(`Can't compare vectors of ${a.length} and ${b.length} dimensions`);
   let sum = 0;
   for (let index = 0; index < a.length; index++) sum += a[index]! * b[index]!;
   return sum;

@@ -444,6 +444,7 @@ This document MUST be updated every time the look changes at the owner's request
 
 | Date | Change | Reason |
 |---|---|---|
+| 30 Dec 2026 | People page: a soft-blue notice card above the grid when Nimbus isn't sure which named person a new group is. Each row has the face (round, 3 rem), "Is this {name}?" and a green Yes and a plain No button. Hidden when there are no questions. | Changing the face model keeps names; doubtful groups are asked instead of guessed. |
 | 30 Dec 2026 | The timeline no longer renders inside the scroll event (`useFlushSync: false` on the window virtualizer). Looks the same; fast scrolling through 11,000 photos went from p95 33 ms per frame to 17 ms. | Performance test: scroll handlers were the longest tasks while scrolling. |
 | 30 Dec 2026 | New Settings section "Backup to another drive": the chosen folder with the free space of its drive, an Off/Daily/Weekly segmented control, a "Back up now" button, and a status line (progress while running; green when the last backup is fine, red with the error when it failed). It is optional: with no folder chosen it only shows the explanation. | Owner asked for an optional backup of photos and the database to another disk, with a schedule and the last status. |
 | 30 Dec 2026 | The "Delete failed items" confirmation now shows how many files will be deleted, and warns when some came from the watch folder (they were removed there, so Nimbus may hold the only copy) and suggests Retry first. | A failed item isn't visible in the grid, so Trash would hide it; a clear confirmation is safer. |

@@ -60,6 +60,9 @@ export type Person = { id: string; name: string | null; count: number; faceId: s
 
 export type AnalysisStatus = { installed: boolean; total: number; done: number };
 
+/** A new group of faces that may be a person who already has a name. */
+export type PersonSuggestion = { id: string; personId: string; candidateId: string; name: string; faceId: string };
+
 export type Memory = { date: string; count: number; coverId: string };
 
 export type MapPoint = { id: string; latitude: number; longitude: number };

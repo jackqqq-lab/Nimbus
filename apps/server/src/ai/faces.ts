@@ -13,12 +13,12 @@ export type Face = { x: number; y: number; width: number; height: number; score:
 export const DETECTION_SIZE = 640;
 const STRIDES = [8, 16, 32];
 const MIN_SCORE = 0.7;
-const MAX_OVERLAP = 0.4;
+const MAX_OVERLAP = 0.3;
 // Faces smaller than this, in preview pixels, are too blurry to recognize.
 const MIN_FACE = 48;
 
 const FACE_SIZE = 112;
-// The positions of the eyes, nose, and mouth corners that the face recognition model expects.
+// The positions of the eyes, nose, and mouth corners that SFace expects (the same template OpenCV's alignCrop uses).
 const TEMPLATE: Point[] = [
   [38.2946, 51.6963],
   [73.5318, 51.5014],
@@ -35,37 +35,39 @@ function overlap(a: Candidate, b: Candidate): number {
   return (width * height) / (area(a) + area(b) - width * height);
 }
 
+const unit = (value: number) => Math.min(1, Math.max(0, value));
+
+/** YuNet: per stride, a score (class x objectness), a box and 5 points for every cell. Input is BGR, 0 to 255. */
 async function detect(model: Model, { data }: Pixels): Promise<Candidate[]> {
   const plane = DETECTION_SIZE ** 2;
   const input = new Float32Array(plane * 3);
   for (let pixel = 0; pixel < plane; pixel++) {
-    for (let channel = 0; channel < 3; channel++)
-      input[channel * plane + pixel] = (data[pixel * 3 + channel]! - 127.5) / 128;
+    for (let channel = 0; channel < 3; channel++) input[channel * plane + pixel] = data[pixel * 3 + 2 - channel]!;
   }
-  const outputs = Object.values(await model.run(input, [1, 3, DETECTION_SIZE, DETECTION_SIZE]));
+  const outputs = await model.run(input, [1, 3, DETECTION_SIZE, DETECTION_SIZE]);
 
   const found: Candidate[] = [];
   for (const stride of STRIDES) {
     const cells = DETECTION_SIZE / stride;
-    const count = cells * cells * 2;
-    const read = (columns: number) =>
-      outputs.find(({ dims }) => dims[0] === count && dims[1] === columns)!.data as Float32Array;
-    const [scores, boxes, points] = [read(1), read(4), read(10)];
-    for (let index = 0; index < count; index++) {
-      if (scores[index]! < MIN_SCORE) continue;
-      const cell = Math.floor(index / 2);
-      const x = (cell % cells) * stride;
-      const y = Math.floor(cell / cells) * stride;
-      const box = (offset: number) => boxes[index * 4 + offset]! * stride;
+    const read = (name: string) => outputs[`${name}_${stride}`]!.data as Float32Array;
+    const [cls, obj, boxes, points] = [read("cls"), read("obj"), read("bbox"), read("kps")];
+    for (let index = 0; index < cells * cells; index++) {
+      const score = Math.sqrt(unit(cls[index]!) * unit(obj[index]!));
+      if (score < MIN_SCORE) continue;
+      const [column, row] = [index % cells, Math.floor(index / cells)];
+      const centerX = (column + boxes[index * 4]!) * stride;
+      const centerY = (row + boxes[index * 4 + 1]!) * stride;
+      const width = Math.exp(boxes[index * 4 + 2]!) * stride;
+      const height = Math.exp(boxes[index * 4 + 3]!) * stride;
       found.push({
-        score: scores[index]!,
-        x1: x - box(0),
-        y1: y - box(1),
-        x2: x + box(2),
-        y2: y + box(3),
+        score,
+        x1: centerX - width / 2,
+        y1: centerY - height / 2,
+        x2: centerX + width / 2,
+        y2: centerY + height / 2,
         points: TEMPLATE.map((_, point) => [
-          x + points[index * 10 + point * 2]! * stride,
-          y + points[index * 10 + point * 2 + 1]! * stride,
+          (points[index * 10 + point * 2]! + column) * stride,
+          (points[index * 10 + point * 2 + 1]! + row) * stride,
         ]),
       });
     }
@@ -78,7 +80,7 @@ async function detect(model: Model, { data }: Pixels): Promise<Candidate[]> {
 }
 
 /** Rotates and shrinks the face so its eyes, nose, and mouth land at the TEMPLATE positions. */
-function align({ data, width, height }: Pixels, points: Point[]): Float32Array {
+export function align({ data, width, height }: Pixels, points: Point[]): Float32Array {
   const mean = (list: Point[], axis: 0 | 1) => list.reduce((sum, point) => sum + point[axis], 0) / list.length;
   const [fromX, fromY, toX, toY] = [mean(TEMPLATE, 0), mean(TEMPLATE, 1), mean(points, 0), mean(points, 1)];
   let [cosine, sine, total] = [0, 0, 0];
@@ -106,7 +108,8 @@ function align({ data, width, height }: Pixels, points: Point[]): Float32Array {
         const value =
           (at(left, top, channel) * (1 - dx) + at(left + 1, top, channel) * dx) * (1 - dy) +
           (at(left, top + 1, channel) * (1 - dx) + at(left + 1, top + 1, channel) * dx) * dy;
-        output[channel * plane + row * FACE_SIZE + column] = (value - 127.5) / 127.5;
+        // SFace takes RGB as it is, 0 to 255.
+        output[channel * plane + row * FACE_SIZE + column] = value;
       }
     }
   }

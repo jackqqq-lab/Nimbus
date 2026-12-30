@@ -233,7 +233,12 @@
     "mergeFailed": "Couldn't merge. Try again.",
     "renameConfirm": "Name this person \"{to}\"?",
     "remove": "Delete person",
-    "removeHint": "This person's face grouping is deleted. The photos are not deleted."
+    "removeHint": "This person's face grouping is deleted. The photos are not deleted.",
+    "suggestionsTitle": "Please check these faces",
+    "suggestionsHint": "Nimbus changed how it recognizes faces and wasn't sure about these groups, so it didn't guess.",
+    "suggestionQuestion": "Is this {name}?",
+    "suggestionYes": "Yes",
+    "suggestionNo": "No"
   },
   "map": {
     "empty": "Photos that have a location will appear on this map.",
